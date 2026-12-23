@@ -1,0 +1,70 @@
+{
+  "supervisor_retrieval": {
+    "MiniLM": {
+      "direct": {
+        "top1": 1.0,
+        "mrr": 1.0,
+        "n": 36
+      },
+      "paraphrased": {
+        "top1": 0.75,
+        "mrr": 0.8289351851851853,
+        "n": 24
+      }
+    },
+    "TF-IDF": {
+      "direct": {
+        "top1": 0.9444444444444444,
+        "mrr": 0.960185185185185,
+        "n": 36
+      },
+      "paraphrased": {
+        "top1": 0.0,
+        "mrr": 0.06785714285714285,
+        "n": 24
+      }
+    }
+  },
+  "grouping": {
+    "MiniLM, skill weight 0.0": {
+      "same_topic_pairs": 0.638888888888889,
+      "sd_over_seeds": 0.051937759522312214,
+      "skill_diversity": 0.7766666666666666
+    },
+    "MiniLM, skill weight 0.15": {
+      "same_topic_pairs": 0.6522222222222223,
+      "sd_over_seeds": 0.03550343401926767,
+      "skill_diversity": 0.84
+    },
+    "MiniLM, skill weight 0.5": {
+      "same_topic_pairs": 0.5888888888888888,
+      "sd_over_seeds": 0.05488484015657098,
+      "skill_diversity": 0.9183333333333333
+    },
+    "TF-IDF, skill weight 0.0": {
+      "same_topic_pairs": 0.12222222222222223,
+      "sd_over_seeds": 0.022222222222222216,
+      "skill_diversity": 0.7225
+    },
+    "Random teams": {
+      "same_topic_pairs": 0.0678888888888889,
+      "sd_over_seeds": 0.0258865044204719,
+      "skill_diversity": 0.7885833333333333
+    },
+    "Best possible": {
+      "same_topic_pairs": 0.8
+    }
+  },
+  "assignment": {
+    "Optimal": {
+      "mean_similarity": 0.5281425476074219,
+      "worst_team_similarity": 0.09107855930924416,
+      "supervisor_shares_a_member_topic": 0.9000000000000001
+    },
+    "One team at a time": {
+      "mean_similarity": 0.47386614978313446,
+      "worst_team_similarity": 0.03257360570132732,
+      "supervisor_shares_a_member_topic": 0.8266666666666665
+    }
+  }
+}

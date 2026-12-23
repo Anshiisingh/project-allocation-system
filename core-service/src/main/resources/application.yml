@@ -1,0 +1,32 @@
+spring:
+  application:
+    name: core-service
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/allocation}
+    username: ${DATABASE_USER:allocation}
+    password: ${DATABASE_PASSWORD:allocation}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate   # Flyway owns the schema
+  mvc:
+    problemdetails:
+      enabled: true
+  threads:
+    virtual:
+      enabled: true
+
+nlp:
+  base-url: ${NLP_BASE_URL:http://localhost:8001}
+  read-timeout: 180s
+
+# The first coordinator account, created at start-up when both values are set and it is missing.
+bootstrap:
+  coordinator-email: ${COORDINATOR_EMAIL:}
+  coordinator-password: ${COORDINATOR_PASSWORD:}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

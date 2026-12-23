@@ -1,0 +1,54 @@
+package dev.allocation.people;
+
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+
+@Entity
+public class Faculty {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+    private String name;
+    private String email;
+    private String department;
+    private String expertise;
+    private int capacity;
+
+    protected Faculty() {
+    }
+
+    public Faculty(String name, String email, String department, String expertise, int capacity) {
+        this.name = name;
+        this.email = email;
+        this.department = department;
+        this.expertise = expertise;
+        this.capacity = capacity;
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public String getEmail() {
+        return email;
+    }
+
+    public String getDepartment() {
+        return department;
+    }
+
+    public String getExpertise() {
+        return expertise;
+    }
+
+    public int getCapacity() {
+        return capacity;
+    }
+}

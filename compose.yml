@@ -1,0 +1,47 @@
+# docker compose up --build        then open http://localhost:8080
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: allocation
+      POSTGRES_USER: allocation
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:-allocation}
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U allocation -h 127.0.0.1"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # Not published to the host: it has no login of its own and only core-service should call it.
+  nlp-service:
+    build:
+      context: nlp-service
+      args:
+        EXTRAS: ${NLP_EXTRAS:-}
+    volumes:
+      - models:/models
+
+  core-service:
+    build: core-service
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      DATABASE_URL: jdbc:postgresql://db:5432/allocation
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD:-allocation}
+      NLP_BASE_URL: http://nlp-service:8001
+      # "demo" loads invented people who all share a public password. For real use set it to
+      # "default" and provide the first coordinator account.
+      SPRING_PROFILES_ACTIVE: ${PROFILE:-demo}
+      COORDINATOR_EMAIL: ${COORDINATOR_EMAIL:-}
+      COORDINATOR_PASSWORD: ${COORDINATOR_PASSWORD:-}
+    depends_on:
+      db:
+        condition: service_healthy
+      nlp-service:
+        condition: service_healthy
+
+volumes:
+  db:
+  models:

@@ -1,0 +1,114 @@
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic.alias_generators import to_camel
+
+Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=8000)]
+
+
+class ApiModel(BaseModel):
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True, extra="forbid")
+
+
+def _require_unique(ids: list[int], what: str) -> None:
+    if len(set(ids)) != len(ids):
+        raise ValueError(f"{what} ids must be unique")
+
+
+class StudentIn(ApiModel):
+    id: int
+    interests: Text
+    skills: list[str] = Field(default_factory=list, max_length=30)
+
+
+class GroupRequest(ApiModel):
+    students: list[StudentIn] = Field(min_length=1, max_length=500)
+    team_size: int = Field(ge=2, le=10)
+    skill_weight: float = Field(default=0.15, ge=0, le=2)
+    seed: int = 0
+
+    @model_validator(mode="after")
+    def unique(self):
+        _require_unique([s.id for s in self.students], "student")
+        return self
+
+
+class TeamOut(ApiModel):
+    student_ids: list[int]
+    keywords: list[str]
+    cohesion: float
+    skill_diversity: float
+
+
+class GroupResponse(ApiModel):
+    teams: list[TeamOut]
+    model: str
+
+
+class TeamIn(ApiModel):
+    id: int
+    text: Text
+
+
+class FacultyIn(ApiModel):
+    id: int
+    expertise: Text
+    capacity: int = Field(ge=0, le=100)
+
+
+class Exclusion(ApiModel):
+    team_id: int
+    faculty_id: int
+
+
+class MatchRequest(ApiModel):
+    teams: list[TeamIn] = Field(min_length=1, max_length=500)
+    faculty: list[FacultyIn] = Field(min_length=1, max_length=300)
+    exclusions: list[Exclusion] = Field(default_factory=list)
+    load_penalty: float = Field(default=0.02, ge=0, le=1)
+
+    @model_validator(mode="after")
+    def unique(self):
+        _require_unique([t.id for t in self.teams], "team")
+        _require_unique([f.id for f in self.faculty], "faculty")
+        return self
+
+
+class Candidate(ApiModel):
+    faculty_id: int
+    score: float
+    matched_area: str
+
+
+class MatchOut(ApiModel):
+    team_id: int
+    faculty_id: int
+    score: float
+    matched_area: str
+    rank: int = Field(description="1 means the team got its closest supervisor")
+    candidates: list[Candidate] = Field(description="The closest supervisors, best first")
+
+
+class MatchResponse(ApiModel):
+    matches: list[MatchOut]
+    model: str
+
+
+class SummaryRequest(ApiModel):
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200_000)]
+    method: Literal["auto", "abstractive", "extractive"] = "auto"
+    sentences: int = Field(default=4, ge=1, le=15, description="Used by the extractive method")
+
+
+class SummarySentence(ApiModel):
+    text: str
+    source: str
+    support: float
+    unsupported_numbers: list[str]
+
+
+class SummaryResponse(ApiModel):
+    summary: str
+    method: Literal["abstractive", "extractive"]
+    model: str
+    sentences: list[SummarySentence]

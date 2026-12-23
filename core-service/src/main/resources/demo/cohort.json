@@ -1,0 +1,786 @@
+{
+  "students": [
+    {
+      "name": "Aarohi Acharya",
+      "email": "aarohi.acharya@students.example.edu",
+      "interests": "Deep learning for medical image segmentation",
+      "skills": [
+        "Python",
+        "PyTorch"
+      ],
+      "topic": "medical-imaging",
+      "wording": "direct"
+    },
+    {
+      "name": "Rohan Acharya",
+      "email": "rohan.acharya@students.example.edu",
+      "interests": "Machine translation between Indian languages",
+      "skills": [
+        "Python",
+        "PyTorch"
+      ],
+      "topic": "language",
+      "wording": "direct"
+    },
+    {
+      "name": "Zoya Acharya",
+      "email": "zoya.acharya@students.example.edu",
+      "interests": "Network intrusion detection with machine learning",
+      "skills": [
+        "Python",
+        "Linux"
+      ],
+      "topic": "security",
+      "wording": "direct"
+    },
+    {
+      "name": "Kabir Acharya",
+      "email": "kabir.acharya@students.example.edu",
+      "interests": "Crop disease detection from leaf images",
+      "skills": [
+        "Python",
+        "TensorFlow"
+      ],
+      "topic": "agriculture",
+      "wording": "direct"
+    },
+    {
+      "name": "Urvi Acharya",
+      "email": "urvi.acharya@students.example.edu",
+      "interests": "Autonomous mobile robots and path planning",
+      "skills": [
+        "C++",
+        "ROS"
+      ],
+      "topic": "robotics",
+      "wording": "direct"
+    },
+    {
+      "name": "Dev Acharya",
+      "email": "dev.acharya@students.example.edu",
+      "interests": "Smart contracts on Ethereum",
+      "skills": [
+        "Solidity",
+        "JavaScript"
+      ],
+      "topic": "blockchain",
+      "wording": "direct"
+    },
+    {
+      "name": "Saanvi Acharya",
+      "email": "saanvi.acharya@students.example.edu",
+      "interests": "Recommender systems with collaborative filtering",
+      "skills": [
+        "Python",
+        "SQL"
+      ],
+      "topic": "recommenders",
+      "wording": "direct"
+    },
+    {
+      "name": "Arnav Acharya",
+      "email": "arnav.acharya@students.example.edu",
+      "interests": "Vehicle detection and counting from traffic cameras",
+      "skills": [
+        "Python",
+        "OpenCV"
+      ],
+      "topic": "traffic",
+      "wording": "direct"
+    },
+    {
+      "name": "Naina Acharya",
+      "email": "naina.acharya@students.example.edu",
+      "interests": "Virtual reality laboratory for physics education",
+      "skills": [
+        "Unity",
+        "C#"
+      ],
+      "topic": "ar-vr",
+      "wording": "direct"
+    },
+    {
+      "name": "Vihaan Acharya",
+      "email": "vihaan.acharya@students.example.edu",
+      "interests": "Electricity load forecasting with LSTM networks",
+      "skills": [
+        "Python",
+        "TensorFlow"
+      ],
+      "topic": "energy",
+      "wording": "direct"
+    },
+    {
+      "name": "Mira Acharya",
+      "email": "mira.acharya@students.example.edu",
+      "interests": "Kubernetes autoscaling and container orchestration",
+      "skills": [
+        "Go",
+        "Docker"
+      ],
+      "topic": "cloud",
+      "wording": "direct"
+    },
+    {
+      "name": "Tejas Acharya",
+      "email": "tejas.acharya@students.example.edu",
+      "interests": "Credit card fraud detection on imbalanced data",
+      "skills": [
+        "Python",
+        "SQL"
+      ],
+      "topic": "finance",
+      "wording": "direct"
+    },
+    {
+      "name": "Dev Bose",
+      "email": "dev.bose@students.example.edu",
+      "interests": "Tumour detection in brain MRI scans using CNNs",
+      "skills": [
+        "Python",
+        "OpenCV"
+      ],
+      "topic": "medical-imaging",
+      "wording": "direct"
+    },
+    {
+      "name": "Saanvi Bose",
+      "email": "saanvi.bose@students.example.edu",
+      "interests": "Natural language processing for Hindi and Tamil text",
+      "skills": [
+        "Python",
+        "SQL"
+      ],
+      "topic": "language",
+      "wording": "direct"
+    },
+    {
+      "name": "Arnav Bose",
+      "email": "arnav.bose@students.example.edu",
+      "interests": "Malware analysis and reverse engineering",
+      "skills": [
+        "C++",
+        "Linux"
+      ],
+      "topic": "security",
+      "wording": "direct"
+    },
+    {
+      "name": "Naina Bose",
+      "email": "naina.bose@students.example.edu",
+      "interests": "Soil moisture sensors for precision agriculture",
+      "skills": [
+        "C++",
+        "Arduino"
+      ],
+      "topic": "agriculture",
+      "wording": "direct"
+    },
+    {
+      "name": "Vihaan Bose",
+      "email": "vihaan.bose@students.example.edu",
+      "interests": "Robot arm control and motion planning",
+      "skills": [
+        "Python",
+        "ROS"
+      ],
+      "topic": "robotics",
+      "wording": "direct"
+    },
+    {
+      "name": "Mira Bose",
+      "email": "mira.bose@students.example.edu",
+      "interests": "Blockchain based supply chain tracking",
+      "skills": [
+        "Solidity",
+        "Java"
+      ],
+      "topic": "blockchain",
+      "wording": "direct"
+    },
+    {
+      "name": "Tejas Bose",
+      "email": "tejas.bose@students.example.edu",
+      "interests": "Personalised product recommendation for e-commerce",
+      "skills": [
+        "Python",
+        "React"
+      ],
+      "topic": "recommenders",
+      "wording": "direct"
+    },
+    {
+      "name": "Aarohi Bose",
+      "email": "aarohi.bose@students.example.edu",
+      "interests": "Traffic flow prediction with graph neural networks",
+      "skills": [
+        "Python",
+        "PyTorch"
+      ],
+      "topic": "traffic",
+      "wording": "direct"
+    },
+    {
+      "name": "Rohan Bose",
+      "email": "rohan.bose@students.example.edu",
+      "interests": "Augmented reality app for interior design",
+      "skills": [
+        "Unity",
+        "Java"
+      ],
+      "topic": "ar-vr",
+      "wording": "direct"
+    },
+    {
+      "name": "Zoya Bose",
+      "email": "zoya.bose@students.example.edu",
+      "interests": "Solar power output prediction for renewable energy",
+      "skills": [
+        "Python",
+        "SQL"
+      ],
+      "topic": "energy",
+      "wording": "direct"
+    },
+    {
+      "name": "Kabir Bose",
+      "email": "kabir.bose@students.example.edu",
+      "interests": "Serverless computing and cost optimisation on AWS",
+      "skills": [
+        "Python",
+        "AWS"
+      ],
+      "topic": "cloud",
+      "wording": "direct"
+    },
+    {
+      "name": "Urvi Bose",
+      "email": "urvi.bose@students.example.edu",
+      "interests": "Stock price time series forecasting",
+      "skills": [
+        "Python",
+        "TensorFlow"
+      ],
+      "topic": "finance",
+      "wording": "direct"
+    },
+    {
+      "name": "Mira Chauhan",
+      "email": "mira.chauhan@students.example.edu",
+      "interests": "Classifying chest X-ray images for radiology",
+      "skills": [
+        "TensorFlow",
+        "Flask"
+      ],
+      "topic": "medical-imaging",
+      "wording": "direct"
+    },
+    {
+      "name": "Tejas Chauhan",
+      "email": "tejas.chauhan@students.example.edu",
+      "interests": "Text summarization and question answering with transformers",
+      "skills": [
+        "Python",
+        "FastAPI"
+      ],
+      "topic": "language",
+      "wording": "direct"
+    },
+    {
+      "name": "Aarohi Chauhan",
+      "email": "aarohi.chauhan@students.example.edu",
+      "interests": "Phishing website detection and web application security",
+      "skills": [
+        "JavaScript",
+        "Python"
+      ],
+      "topic": "security",
+      "wording": "direct"
+    },
+    {
+      "name": "Rohan Chauhan",
+      "email": "rohan.chauhan@students.example.edu",
+      "interests": "Crop yield prediction using weather data",
+      "skills": [
+        "Python",
+        "SQL"
+      ],
+      "topic": "agriculture",
+      "wording": "direct"
+    },
+    {
+      "name": "Zoya Chauhan",
+      "email": "zoya.chauhan@students.example.edu",
+      "interests": "Drone navigation without GPS",
+      "skills": [
+        "C++",
+        "OpenCV"
+      ],
+      "topic": "robotics",
+      "wording": "direct"
+    },
+    {
+      "name": "Kabir Chauhan",
+      "email": "kabir.chauhan@students.example.edu",
+      "interests": "Decentralised applications and digital identity",
+      "skills": [
+        "React",
+        "Solidity"
+      ],
+      "topic": "blockchain",
+      "wording": "direct"
+    },
+    {
+      "name": "Urvi Chauhan",
+      "email": "urvi.chauhan@students.example.edu",
+      "interests": "User behaviour modelling and search ranking",
+      "skills": [
+        "Java",
+        "SQL"
+      ],
+      "topic": "recommenders",
+      "wording": "direct"
+    },
+    {
+      "name": "Dev Chauhan",
+      "email": "dev.chauhan@students.example.edu",
+      "interests": "Number plate recognition for intelligent transportation",
+      "skills": [
+        "OpenCV",
+        "Flask"
+      ],
+      "topic": "traffic",
+      "wording": "direct"
+    },
+    {
+      "name": "Saanvi Chauhan",
+      "email": "saanvi.chauhan@students.example.edu",
+      "interests": "Hand gesture interaction in mixed reality",
+      "skills": [
+        "C#",
+        "Python"
+      ],
+      "topic": "ar-vr",
+      "wording": "direct"
+    },
+    {
+      "name": "Arnav Chauhan",
+      "email": "arnav.chauhan@students.example.edu",
+      "interests": "Smart grid monitoring and fault detection",
+      "skills": [
+        "Java",
+        "Arduino"
+      ],
+      "topic": "energy",
+      "wording": "direct"
+    },
+    {
+      "name": "Naina Chauhan",
+      "email": "naina.chauhan@students.example.edu",
+      "interests": "Distributed systems and fault tolerant microservices",
+      "skills": [
+        "Java",
+        "Docker"
+      ],
+      "topic": "cloud",
+      "wording": "direct"
+    },
+    {
+      "name": "Vihaan Chauhan",
+      "email": "vihaan.chauhan@students.example.edu",
+      "interests": "Credit risk scoring with explainable models",
+      "skills": [
+        "Python",
+        "Flask"
+      ],
+      "topic": "finance",
+      "wording": "direct"
+    },
+    {
+      "name": "Kabir Dutta",
+      "email": "kabir.dutta@students.example.edu",
+      "interests": "Helping doctors spot pneumonia early from hospital scans",
+      "skills": [
+        "React",
+        "SQL"
+      ],
+      "topic": "medical-imaging",
+      "wording": "paraphrased"
+    },
+    {
+      "name": "Urvi Dutta",
+      "email": "urvi.dutta@students.example.edu",
+      "interests": "I want computers to understand what people write in Marathi",
+      "skills": [
+        "Java",
+        "React"
+      ],
+      "topic": "language",
+      "wording": "paraphrased"
+    },
+    {
+      "name": "Dev Dutta",
+      "email": "dev.dutta@students.example.edu",
+      "interests": "Catching hackers before they break into a company",
+      "skills": [
+        "Java",
+        "SQL"
+      ],
+      "topic": "security",
+      "wording": "paraphrased"
+    },
+    {
+      "name": "Saanvi Dutta",
+      "email": "saanvi.dutta@students.example.edu",
+      "interests": "Telling farmers when to water their fields",
+      "skills": [
+        "React",
+        "Java"
+      ],
+      "topic": "agriculture",
+      "wording": "paraphrased"
+    },
+    {
+      "name": "Arnav Dutta",
+      "email": "arnav.dutta@students.example.edu",
+      "interests": "A machine that carries boxes around a warehouse by itself",
+      "skills": [
+        "Java",
+        "Arduino"
+      ],
+      "topic": "robotics",
+      "wording": "paraphrased"
+    },
+    {
+      "name": "Naina Dutta",
+      "email": "naina.dutta@students.example.edu",
+      "interests": "College certificates nobody can forge, with no central office in charge",
+      "skills": [
+        "Python",
+        "SQL"
+      ],
+      "topic": "blockchain",
+      "wording": "paraphrased"
+    },
+    {
+      "name": "Vihaan Dutta",
+      "email": "vihaan.dutta@students.example.edu",
+      "interests": "Suggesting which film to watch next based on what you liked",
+      "skills": [
+        "JavaScript",
+        "Flask"
+      ],
+      "topic": "recommenders",
+      "wording": "paraphrased"
+    },
+    {
+      "name": "Mira Dutta",
+      "email": "mira.dutta@students.example.edu",
+      "interests": "Signals that change by how many cars are waiting",
+      "skills": [
+        "C++",
+        "Arduino"
+      ],
+      "topic": "traffic",
+      "wording": "paraphrased"
+    },
+    {
+      "name": "Tejas Dutta",
+      "email": "tejas.dutta@students.example.edu",
+      "interests": "Walking around a historical monument while wearing a headset at home",
+      "skills": [
+        "Blender",
+        "JavaScript"
+      ],
+      "topic": "ar-vr",
+      "wording": "paraphrased"
+    },
+    {
+      "name": "Aarohi Dutta",
+      "email": "aarohi.dutta@students.example.edu",
+      "interests": "Cutting the power bill of our hostel",
+      "skills": [
+        "React",
+        "Flask"
+      ],
+      "topic": "energy",
+      "wording": "paraphrased"
+    },
+    {
+      "name": "Rohan Dutta",
+      "email": "rohan.dutta@students.example.edu",
+      "interests": "Keeping a website running when thousands of people open it at once",
+      "skills": [
+        "JavaScript",
+        "Linux"
+      ],
+      "topic": "cloud",
+      "wording": "paraphrased"
+    },
+    {
+      "name": "Zoya Dutta",
+      "email": "zoya.dutta@students.example.edu",
+      "interests": "Warning a bank when a payment looks fake",
+      "skills": [
+        "Java",
+        "Docker"
+      ],
+      "topic": "finance",
+      "wording": "paraphrased"
+    },
+    {
+      "name": "Naina Iyer",
+      "email": "naina.iyer@students.example.edu",
+      "interests": "Software that finds cancer in pictures taken inside the body",
+      "skills": [
+        "Java",
+        "Docker"
+      ],
+      "topic": "medical-imaging",
+      "wording": "paraphrased"
+    },
+    {
+      "name": "Vihaan Iyer",
+      "email": "vihaan.iyer@students.example.edu",
+      "interests": "Making a bot my grandmother can talk to in her mother tongue",
+      "skills": [
+        "JavaScript",
+        "Docker"
+      ],
+      "topic": "language",
+      "wording": "paraphrased"
+    },
+    {
+      "name": "Mira Iyer",
+      "email": "mira.iyer@students.example.edu",
+      "interests": "Stopping people from stealing passwords and login data",
+      "skills": [
+        "React",
+        "Docker"
+      ],
+      "topic": "security",
+      "wording": "paraphrased"
+    },
+    {
+      "name": "Tejas Iyer",
+      "email": "tejas.iyer@students.example.edu",
+      "interests": "My family grows wheat and I want to help them lose less of it to pests",
+      "skills": [
+        "Flask",
+        "Docker"
+      ],
+      "topic": "agriculture",
+      "wording": "paraphrased"
+    },
+    {
+      "name": "Aarohi Iyer",
+      "email": "aarohi.iyer@students.example.edu",
+      "interests": "Building something that can clean a room without bumping into furniture",
+      "skills": [
+        "Arduino",
+        "SQL"
+      ],
+      "topic": "robotics",
+      "wording": "paraphrased"
+    },
+    {
+      "name": "Rohan Iyer",
+      "email": "rohan.iyer@students.example.edu",
+      "interests": "Voting records shared by everyone that no single person can change",
+      "skills": [
+        "Java",
+        "Docker"
+      ],
+      "topic": "blockchain",
+      "wording": "paraphrased"
+    },
+    {
+      "name": "Zoya Iyer",
+      "email": "zoya.iyer@students.example.edu",
+      "interests": "Showing shoppers things they will actually want to buy",
+      "skills": [
+        "Java",
+        "Docker"
+      ],
+      "topic": "recommenders",
+      "wording": "paraphrased"
+    },
+    {
+      "name": "Kabir Iyer",
+      "email": "kabir.iyer@students.example.edu",
+      "interests": "Fewer jams on the road to my college every morning",
+      "skills": [
+        "React",
+        "SQL"
+      ],
+      "topic": "traffic",
+      "wording": "paraphrased"
+    },
+    {
+      "name": "Urvi Iyer",
+      "email": "urvi.iyer@students.example.edu",
+      "interests": "Pointing a phone at an engine and seeing labels float over its parts",
+      "skills": [
+        "Kotlin",
+        "SQL"
+      ],
+      "topic": "ar-vr",
+      "wording": "paraphrased"
+    },
+    {
+      "name": "Dev Iyer",
+      "email": "dev.iyer@students.example.edu",
+      "interests": "Knowing a day ahead how much the panels on a roof will produce",
+      "skills": [
+        "C++",
+        "Docker"
+      ],
+      "topic": "energy",
+      "wording": "paraphrased"
+    },
+    {
+      "name": "Saanvi Iyer",
+      "email": "saanvi.iyer@students.example.edu",
+      "interests": "Releasing new versions of an app many times a day without downtime",
+      "skills": [
+        "Python",
+        "React"
+      ],
+      "topic": "cloud",
+      "wording": "paraphrased"
+    },
+    {
+      "name": "Arnav Iyer",
+      "email": "arnav.iyer@students.example.edu",
+      "interests": "Working out who will not pay back a loan",
+      "skills": [
+        "React",
+        "SQL"
+      ],
+      "topic": "finance",
+      "wording": "paraphrased"
+    }
+  ],
+  "faculty": [
+    {
+      "name": "Dr. Leela Varman",
+      "email": "leela.varman@faculty.example.edu",
+      "department": "Computer Science and Engineering",
+      "expertise": "Medical image analysis, deep learning for radiology, tumour segmentation",
+      "capacity": 2,
+      "topic": "medical-imaging"
+    },
+    {
+      "name": "Dr. Omkar Desai",
+      "email": "omkar.desai@faculty.example.edu",
+      "department": "Computer Science and Engineering",
+      "expertise": "Natural language processing, machine translation, low-resource Indian languages",
+      "capacity": 2,
+      "topic": "language"
+    },
+    {
+      "name": "Dr. Farida Contractor",
+      "email": "farida.contractor@faculty.example.edu",
+      "department": "Computer Science and Engineering",
+      "expertise": "Network security, intrusion detection, malware analysis",
+      "capacity": 2,
+      "topic": "security"
+    },
+    {
+      "name": "Dr. Bhaskar Gowda",
+      "email": "bhaskar.gowda@faculty.example.edu",
+      "department": "Computer Science and Engineering",
+      "expertise": "Precision agriculture, crop disease detection, soil sensing",
+      "capacity": 2,
+      "topic": "agriculture"
+    },
+    {
+      "name": "Dr. Ishaan Kulkarni",
+      "email": "ishaan.kulkarni@faculty.example.edu",
+      "department": "Computer Science and Engineering",
+      "expertise": "Robotics, motion planning, autonomous navigation",
+      "capacity": 2,
+      "topic": "robotics"
+    },
+    {
+      "name": "Dr. Tara Fernandes",
+      "email": "tara.fernandes@faculty.example.edu",
+      "department": "Computer Science and Engineering",
+      "expertise": "Blockchain, smart contracts, decentralised applications",
+      "capacity": 2,
+      "topic": "blockchain"
+    },
+    {
+      "name": "Dr. Yusuf Merchant",
+      "email": "yusuf.merchant@faculty.example.edu",
+      "department": "Computer Science and Engineering",
+      "expertise": "Recommender systems, user behaviour modelling, information retrieval",
+      "capacity": 2,
+      "topic": "recommenders"
+    },
+    {
+      "name": "Dr. Revathi Subramaniam",
+      "email": "revathi.subramaniam@faculty.example.edu",
+      "department": "Computer Science and Engineering",
+      "expertise": "Intelligent transportation systems, vehicle detection, traffic flow prediction",
+      "capacity": 2,
+      "topic": "traffic"
+    },
+    {
+      "name": "Dr. Kunal Bhatt",
+      "email": "kunal.bhatt@faculty.example.edu",
+      "department": "Computer Science and Engineering",
+      "expertise": "Augmented reality, virtual reality, human-computer interaction",
+      "capacity": 2,
+      "topic": "ar-vr"
+    },
+    {
+      "name": "Dr. Nandita Sen",
+      "email": "nandita.sen@faculty.example.edu",
+      "department": "Computer Science and Engineering",
+      "expertise": "Smart grids, load forecasting, renewable energy systems",
+      "capacity": 2,
+      "topic": "energy"
+    },
+    {
+      "name": "Dr. Harpreet Gill",
+      "email": "harpreet.gill@faculty.example.edu",
+      "department": "Computer Science and Engineering",
+      "expertise": "Cloud computing, container orchestration, distributed systems",
+      "capacity": 2,
+      "topic": "cloud"
+    },
+    {
+      "name": "Dr. Meher Irani",
+      "email": "meher.irani@faculty.example.edu",
+      "department": "Computer Science and Engineering",
+      "expertise": "Financial fraud detection, credit risk modelling, time series of stock prices",
+      "capacity": 2,
+      "topic": "finance"
+    },
+    {
+      "name": "Dr. Savita Joglekar",
+      "email": "savita.joglekar@faculty.example.edu",
+      "department": "Computer Science and Engineering",
+      "expertise": "Speech recognition, conversational agents, text summarization",
+      "capacity": 1,
+      "topic": "language"
+    },
+    {
+      "name": "Dr. Aniket Rawat",
+      "email": "aniket.rawat@faculty.example.edu",
+      "department": "Computer Science and Engineering",
+      "expertise": "Cryptography, privacy-preserving computation, secure authentication",
+      "capacity": 1,
+      "topic": "security"
+    },
+    {
+      "name": "Dr. Pooja Lakhani",
+      "email": "pooja.lakhani@faculty.example.edu",
+      "department": "Computer Science and Engineering",
+      "expertise": "Software engineering, DevOps, serverless architectures",
+      "capacity": 1,
+      "topic": "cloud"
+    }
+  ]
+}
