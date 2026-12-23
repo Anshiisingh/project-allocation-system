@@ -94,6 +94,35 @@ class MatchResponse(ApiModel):
     model: str
 
 
+class PanelRequest(ApiModel):
+    teams: list[TeamIn] = Field(min_length=1, max_length=250)
+    faculty: list[FacultyIn] = Field(min_length=1, max_length=300)
+    exclusions: list[Exclusion] = Field(default_factory=list)
+    size: int = Field(ge=1, le=5)
+    max_load: int = Field(ge=1, le=20)
+
+    @model_validator(mode="after")
+    def unique(self):
+        _require_unique([t.id for t in self.teams], "team")
+        _require_unique([f.id for f in self.faculty], "faculty")
+        return self
+
+
+class PanelOut(ApiModel):
+    team_id: int
+    evaluators: list[Candidate]
+
+
+class PanelResponse(ApiModel):
+    panels: list[PanelOut]
+    model: str
+
+
+class ExpertiseResponse(ApiModel):
+    titles: list[str]
+    expertise: list[str] = Field(description="Phrases from the titles. A suggestion to edit")
+
+
 class SummaryRequest(ApiModel):
     text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200_000)]
     method: Literal["auto", "abstractive", "extractive"] = "auto"

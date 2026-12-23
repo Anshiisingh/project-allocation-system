@@ -3,6 +3,7 @@ package dev.allocation.nlp;
 import dev.allocation.common.ApiException;
 import java.net.http.HttpClient;
 import java.time.Duration;
+import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -42,17 +43,31 @@ public class NlpClient {
         return post("/v1/matches", request, Nlp.MatchResponse.class);
     }
 
+    public Nlp.PanelResponse panels(Nlp.PanelRequest request) {
+        return post("/v1/panels", request, Nlp.PanelResponse.class);
+    }
+
+    /** What a researcher works on, going by the titles of their public ORCID record. */
+    public Nlp.Expertise expertise(String orcid) {
+        return call("/v1/expertise", () -> http.get().uri("/v1/expertise/{orcid}", orcid)
+                .retrieve().body(Nlp.Expertise.class));
+    }
+
     public Nlp.SummaryResponse summarize(String text) {
         return post("/v1/summaries", new Nlp.SummaryRequest(text), Nlp.SummaryResponse.class);
     }
 
     private <T> T post(String path, Object body, Class<T> type) {
+        return call(path, () -> http.post().uri(path).body(body).retrieve().body(type));
+    }
+
+    private static <T> T call(String path, Supplier<T> request) {
         try {
-            return http.post().uri(path).body(body).retrieve().body(type);
+            return request.get();
         } catch (HttpClientErrorException.Conflict e) {
-            // The service explains why no assignment exists, e.g. too few supervisor places.
+            // The service explains what is wrong, e.g. too few supervisor places.
             ProblemDetail problem = e.getResponseBodyAs(ProblemDetail.class);
-            throw ApiException.conflict(problem == null ? "No valid assignment" : problem.getDetail());
+            throw ApiException.conflict(problem == null ? "This is not possible" : problem.getDetail());
         } catch (RestClientException e) {
             log.error("NLP service call {} failed", path, e);
             throw ApiException.badGateway("The NLP service could not answer. Please try again.");

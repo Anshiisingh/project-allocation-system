@@ -47,6 +47,19 @@ def test_matches_explain_themselves(client):
     assert response.status_code == 409 and "2 teams" in response.json()["detail"]
 
 
+def test_panels_have_different_people_and_skip_the_supervisor(client):
+    body = {
+        "teams": [{"id": 1, "text": "crop farm"}],
+        "faculty": [{"id": i, "expertise": "crop farm", "capacity": 0} for i in (7, 8, 9)],
+        "exclusions": [{"teamId": 1, "facultyId": 7}],
+        "size": 2,
+        "maxLoad": 1,
+    }
+    panels = client.post("/v1/panels", json=body).json()["panels"]
+    assert sorted(e["facultyId"] for e in panels[0]["evaluators"]) == [8, 9]
+    assert client.post("/v1/panels", json={**body, "size": 3}).status_code == 409
+
+
 def test_summary_says_which_method_it_used(client):
     text = "The robot arm sorts parts on a belt. The robot arm uses a camera to see parts."
     assert client.post("/v1/summaries", json={"text": text}).json()["method"] == "extractive"

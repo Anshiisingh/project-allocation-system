@@ -15,10 +15,14 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
@@ -78,6 +82,8 @@ class LifecycleTests {
     @Autowired JdbcClient db;
     @Autowired JsonMapper json;
     @Autowired FakeNlp nlp;
+    @Autowired ApplicationEventPublisher events;
+    @Autowired ConfigurableApplicationContext context;
 
     long[] students;
     long[] faculty;
@@ -261,6 +267,12 @@ class LifecycleTests {
         nlp.summariesDown = false;
         call("POST", "/api/reports/" + report + "/summary", "f0@test.edu", null).expect(202);
         await(() -> summaryStatus(team).equals("READY"));
+
+        // As if the service had stopped halfway: the next start picks it up.
+        db.sql("update report set summary_status = 'PENDING'").update();
+        events.publishEvent(new ApplicationReadyEvent(new SpringApplication(), new String[0], context,
+                Duration.ZERO));
+        await(() -> summaryStatus(team).equals("READY"));
         Result reports = call("GET", "/api/teams/" + team + "/reports", "f0@test.edu", null);
         assertThat(reports.<String>read("$[0].summarySentences[0].unsupportedNumbers")).isEqualTo("42");
 
@@ -271,6 +283,68 @@ class LifecycleTests {
         Result second = call("POST", "/api/teams/" + team + "/reports", "s0@test.edu",
                 Map.of("content", REPORT)).expect(201);
         assertThat(second.<String>read("$.stage")).isEqualTo("PROPOSAL");
+    }
+
+    @Test
+    void panelsMarkFinalReportsIndependently() throws Exception {
+        long round = activeRound("Panels");
+        Result active = call("GET", "/api/rounds/" + round, BOSS, null);
+        long team1 = active.id("$.teams[0].id");
+        long team2 = active.id("$.teams[1].id");
+
+        nlp.panelOfSupervisors = true;
+        call("POST", "/api/rounds/" + round + "/panels", BOSS, Map.of("size", 1)).expect(409);
+        nlp.panelOfSupervisors = false;
+        call("POST", "/api/rounds/" + round + "/panels", "f0@test.edu", Map.of("size", 1)).expect(403);
+        call("POST", "/api/rounds/" + round + "/panels", BOSS, Map.of("size", 2)).expect(409);
+        call("POST", "/api/rounds/" + round + "/panels", BOSS, Map.of("size", 1)).expect(200);
+        Result formed = call("POST", "/api/rounds/" + round + "/panels", BOSS, Map.of("size", 1)).expect(200);
+        assertThat(count("evaluation")).isEqualTo(2);
+        assertThat(formed.<String>read("$.teams[0].evaluations[0].facultyName")).isEqualTo("Dr. f1");
+        long evaluation1 = formed.id("$.teams[0].evaluations[0].id");
+        long evaluation2 = formed.id("$.teams[1].evaluations[0].id");
+
+        // An evaluator may read the team's reports, but not review them.
+        assertThat(call("GET", "/api/rounds/" + round, "f1@test.edu", null)
+                .<List<Object>>read("$.teams")).hasSize(2);
+        long report = call("POST", "/api/teams/" + team1 + "/reports", "s0@test.edu",
+                Map.of("content", REPORT)).id("$.id");
+        call("GET", "/api/teams/" + team1 + "/reports", "f1@test.edu", null).expect(200);
+        call("POST", "/api/reports/" + report + "/review", "f1@test.edu", Map.of("approved", true)).expect(404);
+
+        Map<String, Object> mark = Map.of("mark", 80, "comment", "Solid");
+        call("POST", "/api/evaluations/" + evaluation1, "f1@test.edu", mark).expect(409);
+        call("POST", "/api/reports/" + report + "/review", "f0@test.edu", Map.of("approved", true)).expect(200);
+        for (String stage : List.of("MIDTERM", "FINAL")) {
+            submitAndApprove(team1, "s0@test.edu", "f0@test.edu", stage);
+        }
+        for (String stage : List.of("PROPOSAL", "MIDTERM", "FINAL")) {
+            submitAndApprove(team2, "s2@test.edu", "f1@test.edu", stage);
+        }
+        call("POST", "/api/evaluations/" + evaluation1, "f0@test.edu", mark).expect(404);
+        call("POST", "/api/evaluations/" + evaluation1, "f1@test.edu",
+                Map.of("mark", 101, "comment", "x")).expect(400);
+        call("POST", "/api/evaluations/" + evaluation1, "f1@test.edu", mark).expect(204);
+        call("POST", "/api/rounds/" + round + "/panels", BOSS, Map.of("size", 1)).expect(409);
+        call("POST", "/api/rounds/" + round + "/close", BOSS, null).expect(409);
+
+        // The supervisor and the students cannot see the mark yet.
+        assertThat(call("GET", "/api/rounds/" + round, "f0@test.edu", null)
+                .<List<Object>>read("$.teams[0].evaluations")).isEmpty();
+        assertThat(call("GET", "/api/rounds/" + round, "s0@test.edu", null)
+                .<List<Object>>read("$.teams[0].evaluations")).isEmpty();
+        call("POST", "/api/evaluations/" + evaluation2, "f0@test.edu", mark).expect(204);
+        call("POST", "/api/rounds/" + round + "/close", BOSS, null).expect(200);
+        assertThat(call("GET", "/api/rounds/" + round, "s0@test.edu", null)
+                .<List<Integer>>read("$.teams[0].evaluations[*].mark")).containsExactly(80);
+    }
+
+    @Test
+    void onlyCoordinatorsLookUpExpertise() throws Exception {
+        String path = "/api/faculty/expertise?orcid=0000-0002-1825-0097";
+        call("GET", path, "f0@test.edu", null).expect(403);
+        assertThat(call("GET", path, BOSS, null).expect(200).<List<String>>read("$.expertise"))
+                .containsExactly("soil");
     }
 
     @Test

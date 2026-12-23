@@ -13,7 +13,7 @@ from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 
 import numpy as np
-from scipy.optimize import linear_sum_assignment
+from scipy.optimize import LinearConstraint, linear_sum_assignment, milp
 
 from .embeddings import Embedder
 
@@ -74,3 +74,48 @@ def assign(
         raise Infeasible("Every remaining supervisor is full or excluded for at least one team")
     chosen = dict(zip(rows.tolist(), columns.tolist(), strict=True))
     return [seats[chosen[t]][0] for t in range(teams)]
+
+
+def assign_panels(
+    scores: np.ndarray,
+    size: int,
+    max_load: int,
+    excluded: Collection[tuple[int, int]] = (),
+    load_penalty: float = 0.05,
+) -> list[list[int]]:
+    """Give every team `size` different evaluators, none of whom evaluates more than `max_load`.
+
+    The Hungarian algorithm would let one person fill two seats of the same panel, so this is
+    written as an integer program instead. Each evaluator's n-th panel costs `load_penalty * n`
+    extra, which spreads the work. Evaluators are listed with the best fit first.
+    """
+    teams, faculty = scores.shape
+    pairs = teams * faculty
+    # Variables: one per team and evaluator, then one per evaluator and seat.
+    cost = np.concatenate([-scores.ravel(), np.tile(load_penalty * np.arange(max_load), faculty)])
+    per_team = np.zeros((teams, cost.size))
+    per_evaluator = np.zeros((faculty, cost.size))
+    for t in range(teams):
+        per_team[t, t * faculty : (t + 1) * faculty] = 1
+    for f in range(faculty):
+        per_evaluator[f, f:pairs:faculty] = 1  # panels given to f ...
+        per_evaluator[f, pairs + f * max_load : pairs + (f + 1) * max_load] = -1  # ... = seats used
+    upper = np.ones(cost.size)
+    for team, member in excluded:
+        upper[team * faculty + member] = 0
+    result = milp(
+        cost,
+        integrality=np.ones(cost.size),
+        bounds=(0, upper),
+        constraints=[
+            LinearConstraint(per_team, size, size),
+            LinearConstraint(per_evaluator, 0, 0),
+        ],
+    )
+    if result.x is None:
+        raise Infeasible(f"Not enough evaluators for {teams} panels of {size}")
+    chosen = result.x[:pairs].reshape(teams, faculty) > 0.5
+    return [
+        sorted(np.flatnonzero(row).tolist(), key=lambda f: -s[f])
+        for row, s in zip(chosen, scores, strict=True)
+    ]

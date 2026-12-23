@@ -13,17 +13,20 @@ public class Access {
 
     private final TeamRepository teams;
     private final SupervisionRepository supervisions;
+    private final EvaluationRepository evaluations;
 
-    Access(TeamRepository teams, SupervisionRepository supervisions) {
+    Access(TeamRepository teams, SupervisionRepository supervisions, EvaluationRepository evaluations) {
         this.teams = teams;
         this.supervisions = supervisions;
+        this.evaluations = evaluations;
     }
 
     public boolean canSee(long teamId, CurrentUser user) {
         return switch (user.role()) {
             case COORDINATOR -> true;
             case STUDENT -> teams.isMember(teamId, user.studentId());
-            case FACULTY -> supervises(teamId, user);
+            case FACULTY -> supervises(teamId, user)
+                    || evaluations.existsByTeamIdAndFacultyId(teamId, user.facultyId());
         };
     }
 

@@ -2,31 +2,52 @@ import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
+import httpx
 import numpy as np
 from fastapi import FastAPI, HTTPException, Request
 
-from . import grouping, matching, summarize
+from . import grouping, matching, orcid, summarize
 from .config import Settings
 from .embeddings import Embedder, MiniLmEmbedder
 from .schemas import (
     Candidate,
+    Exclusion,
+    ExpertiseResponse,
+    FacultyIn,
     GroupRequest,
     GroupResponse,
     MatchOut,
     MatchRequest,
     MatchResponse,
+    PanelOut,
+    PanelRequest,
+    PanelResponse,
     SummaryRequest,
     SummaryResponse,
     SummarySentence,
+    TeamIn,
     TeamOut,
 )
 
 log = logging.getLogger("uvicorn.error")
 
 
+def _excluded_pairs(
+    exclusions: list[Exclusion], teams: list[TeamIn], faculty: list[FacultyIn]
+) -> set[tuple[int, int]]:
+    team_index = {t.id: i for i, t in enumerate(teams)}
+    faculty_index = {f.id: i for i, f in enumerate(faculty)}
+    return {
+        (team_index[e.team_id], faculty_index[e.faculty_id])
+        for e in exclusions
+        if e.team_id in team_index and e.faculty_id in faculty_index
+    }
+
+
 def create_app(
     embedder: Embedder | None = None,
     abstractive: summarize.AbstractiveModel | None = None,
+    orcid_client: httpx.Client | None = None,
 ) -> FastAPI:
     settings = Settings()
 
@@ -36,7 +57,9 @@ def create_app(
         app.state.abstractive = abstractive or summarize.DistilBart(
             settings.summary_model, settings.summary_revision
         )
+        app.state.orcid = orcid_client or httpx.Client(timeout=15)
         yield
+        app.state.orcid.close()
 
     app = FastAPI(title="Project allocation: NLP service", version="0.1.0", lifespan=lifespan)
 
@@ -77,13 +100,7 @@ def create_app(
         similarity = matching.similarity(
             model, [t.text for t in body.teams], [f.expertise for f in body.faculty]
         )
-        team_index = {t.id: i for i, t in enumerate(body.teams)}
-        faculty_index = {f.id: i for i, f in enumerate(body.faculty)}
-        excluded = {
-            (team_index[e.team_id], faculty_index[e.faculty_id])
-            for e in body.exclusions
-            if e.team_id in team_index and e.faculty_id in faculty_index
-        }
+        excluded = _excluded_pairs(body.exclusions, body.teams, body.faculty)
         try:
             chosen = matching.assign(
                 similarity.scores, [f.capacity for f in body.faculty], excluded, body.load_penalty
@@ -110,6 +127,53 @@ def create_app(
                 )
             )
         return MatchResponse(matches=result, model=model.name)
+
+    @app.post("/v1/panels")
+    def panels(body: PanelRequest, request: Request) -> PanelResponse:
+        model: Embedder = request.app.state.embedder
+        similarity = matching.similarity(
+            model, [t.text for t in body.teams], [f.expertise for f in body.faculty]
+        )
+        try:
+            chosen = matching.assign_panels(
+                similarity.scores,
+                body.size,
+                body.max_load,
+                _excluded_pairs(body.exclusions, body.teams, body.faculty),
+            )
+        except matching.Infeasible as error:
+            raise HTTPException(status_code=409, detail=str(error)) from error
+        return PanelResponse(
+            model=model.name,
+            panels=[
+                PanelOut(
+                    team_id=body.teams[t].id,
+                    evaluators=[
+                        Candidate(
+                            faculty_id=body.faculty[f].id,
+                            score=float(similarity.scores[t, f]),
+                            matched_area=similarity.best_area[t][f],
+                        )
+                        for f in members
+                    ],
+                )
+                for t, members in enumerate(chosen)
+            ],
+        )
+
+    @app.get("/v1/expertise/{orcid_id}")
+    def expertise(orcid_id: str, request: Request) -> ExpertiseResponse:
+        if not orcid.is_valid(orcid_id):
+            raise HTTPException(status_code=409, detail="That is not a valid ORCID iD")
+        try:
+            titles = orcid.fetch_titles(orcid_id, request.app.state.orcid)
+        except orcid.OrcidError as error:
+            log.warning("ORCID lookup failed: %s", error)
+            raise HTTPException(status_code=502, detail="ORCID could not be reached") from error
+        if titles is None:
+            raise HTTPException(status_code=409, detail="Nobody has this ORCID iD")
+        found = grouping.keywords(request.app.state.embedder, titles, count=8) if titles else []
+        return ExpertiseResponse(titles=titles, expertise=found)
 
     @app.post("/v1/summaries")
     def summaries(body: SummaryRequest, request: Request) -> SummaryResponse:

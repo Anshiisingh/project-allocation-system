@@ -1,6 +1,8 @@
 package dev.allocation.people;
 
 import dev.allocation.account.AccountService;
+import dev.allocation.nlp.Nlp;
+import dev.allocation.nlp.NlpClient;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Max;
@@ -17,6 +19,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -55,11 +58,14 @@ class PeopleController {
     private final StudentRepository students;
     private final FacultyRepository faculty;
     private final AccountService accounts;
+    private final NlpClient nlp;
 
-    PeopleController(StudentRepository students, FacultyRepository faculty, AccountService accounts) {
+    PeopleController(StudentRepository students, FacultyRepository faculty, AccountService accounts,
+                     NlpClient nlp) {
         this.students = students;
         this.faculty = faculty;
         this.accounts = accounts;
+        this.nlp = nlp;
     }
 
     @PostMapping("/students")
@@ -86,6 +92,12 @@ class PeopleController {
                 body.expertise(), body.capacity()));
         accounts.createFor(member, body.password());
         return FacultyView.of(member);
+    }
+
+    /** Only a suggestion: the coordinator edits it before saving anyone. */
+    @GetMapping("/faculty/expertise")
+    public Nlp.Expertise suggestExpertise(@RequestParam String orcid) {
+        return nlp.expertise(orcid);
     }
 
     @GetMapping("/faculty")

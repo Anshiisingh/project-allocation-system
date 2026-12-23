@@ -4,6 +4,7 @@ import dev.allocation.common.ApiException;
 import dev.allocation.nlp.Nlp;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -41,6 +42,26 @@ final class AllocationCheck {
         matches.forEach(m -> pairs.add(new Nlp.Exclusion(m.teamId(), m.facultyId())));
         require(pairs.stream().noneMatch(declined::contains),
                 "a supervisor may not be proposed again to a team they declined");
+    }
+
+    static void panels(List<Nlp.PanelOut> panels, Map<Long, Long> supervisorByTeam, int size,
+                       int maxLoad) {
+        List<Long> teams = panels.stream().map(Nlp.PanelOut::teamId).toList();
+        require(teams.size() == supervisorByTeam.size()
+                        && supervisorByTeam.keySet().equals(new HashSet<>(teams)),
+                "every team must get exactly one panel");
+        Map<Long, Integer> load = new HashMap<>();
+        for (Nlp.PanelOut panel : panels) {
+            Set<Long> people = panel.evaluators().stream().map(Nlp.Candidate::facultyId)
+                    .collect(Collectors.toSet());
+            require(people.size() == size && panel.evaluators().size() == size,
+                    "every panel must have " + size + " different evaluators");
+            require(!people.contains(supervisorByTeam.get(panel.teamId())),
+                    "supervisors may not evaluate their own team");
+            people.forEach(p -> load.merge(p, 1, Integer::sum));
+        }
+        require(load.values().stream().allMatch(n -> n <= maxLoad),
+                "nobody may be on more than " + maxLoad + " panels");
     }
 
     private static void require(boolean ok, String rule) {

@@ -1,11 +1,11 @@
-from itertools import product
+from itertools import combinations, product
 
 import numpy as np
 import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from nlp_service.matching import Infeasible, assign, similarity, split_areas
+from nlp_service.matching import Infeasible, assign, assign_panels, similarity, split_areas
 
 
 def objective(choice, scores, penalty):
@@ -64,3 +64,33 @@ def test_similarity_reports_the_matching_area(words):
 def test_split_areas():
     assert split_areas("NLP, speech; vision.\nrobotics") == ["NLP", "speech", "vision", "robotics"]
     assert split_areas(",") == [","]
+
+
+@settings(max_examples=60, deadline=None)
+@given(
+    st.integers(1, 3), st.integers(1, 4), st.integers(1, 3), st.integers(1, 3), st.integers(0, 9999)
+)
+def test_panels_match_brute_force_optimum(teams, faculty, size, max_load, seed):
+    rng = np.random.default_rng(seed)
+    scores = rng.random((teams, faculty))
+    excluded = {(t, int(rng.integers(faculty))) for t in range(teams)}
+    options = [
+        [p for p in combinations(range(faculty), size) if all((t, f) not in excluded for f in p)]
+        for t in range(teams)
+    ]
+
+    def value(panels):
+        load = np.bincount([f for p in panels for f in p], minlength=faculty)
+        if load.max() > max_load:
+            return None
+        gain = sum(scores[t, f] for t, p in enumerate(panels) for f in p)
+        return gain - 0.05 * sum(n * (n - 1) / 2 for n in load)
+
+    values = [v for panels in product(*options) if (v := value(panels)) is not None]
+    if not values:
+        with pytest.raises(Infeasible):
+            assign_panels(scores, size, max_load, excluded)
+        return
+    chosen = assign_panels(scores, size, max_load, excluded)
+    assert all(tuple(sorted(p)) in options[t] for t, p in enumerate(chosen))
+    assert value(chosen) == pytest.approx(max(values), abs=1e-3)

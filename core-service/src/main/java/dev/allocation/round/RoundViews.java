@@ -31,7 +31,15 @@ public class RoundViews {
     public record TeamView(long id, int number, List<String> keywords, Double cohesion,
                            Double skillDiversity, String topicTitle, String topicAbstract,
                            List<Member> members, SupervisionView supervision,
-                           List<Refusal> refusals) {
+                           List<Refusal> refusals, List<EvaluationView> evaluations) {
+    }
+
+    /**
+     * Evaluators see only their own entry, so that marks stay independent. Students see marks once
+     * the round is closed. The matching score is for coordinators.
+     */
+    public record EvaluationView(long id, String facultyName, boolean mine, Integer mark,
+                                 String comment, Double score, String matchedArea) {
     }
 
     /** The matching details are for coordinators only, so students and faculty get nulls. */
@@ -53,15 +61,18 @@ public class RoundViews {
     private final TeamRepository teams;
     private final SupervisionRepository supervisions;
     private final FacultyRepository faculty;
+    private final EvaluationRepository evaluations;
     private final Access access;
     private final AuditLog audit;
 
     RoundViews(RoundRepository rounds, TeamRepository teams, SupervisionRepository supervisions,
-               FacultyRepository faculty, Access access, AuditLog audit) {
+               FacultyRepository faculty, EvaluationRepository evaluations, Access access,
+               AuditLog audit) {
         this.rounds = rounds;
         this.teams = teams;
         this.supervisions = supervisions;
         this.faculty = faculty;
+        this.evaluations = evaluations;
         this.access = access;
         this.audit = audit;
     }
@@ -78,12 +89,16 @@ public class RoundViews {
         boolean coordinator = user.role() == Role.COORDINATOR;
         Map<Long, List<Supervision>> history = supervisions.findByTeamRoundIdOrderById(roundId)
                 .stream().collect(Collectors.groupingBy(s -> s.getTeam().getId()));
+        Map<Long, List<Evaluation>> panels = evaluations.findByTeamRoundIdOrderById(roundId)
+                .stream().filter(e -> mayRead(e, round, user))
+                .collect(Collectors.groupingBy(e -> e.getTeam().getId()));
         Map<Long, String> names = coordinator
                 ? faculty.findAll().stream().collect(Collectors.toMap(Faculty::getId, Faculty::getName))
                 : Map.of();
         List<TeamView> visible = teams.findByRoundIdOrderByNumber(roundId).stream()
                 .filter(t -> coordinator || access.canSee(t.getId(), user))
-                .map(t -> team(t, history.getOrDefault(t.getId(), List.of()), names, coordinator))
+                .map(t -> team(t, history.getOrDefault(t.getId(), List.of()), names,
+                        panels.getOrDefault(t.getId(), List.of()), user))
                 .toList();
         List<Event> events = coordinator
                 ? audit.latest(roundId).stream()
@@ -98,8 +113,17 @@ public class RoundViews {
                 r.getSkillWeight());
     }
 
+    private static boolean mayRead(Evaluation e, AllocationRound round, CurrentUser user) {
+        return switch (user.role()) {
+            case COORDINATOR -> true;
+            case FACULTY -> e.getFaculty().getId().equals(user.facultyId());
+            case STUDENT -> round.getStatus() == RoundStatus.CLOSED;
+        };
+    }
+
     private static TeamView team(Team t, List<Supervision> history, Map<Long, String> names,
-                                 boolean coordinator) {
+                                 List<Evaluation> panel, CurrentUser user) {
+        boolean coordinator = user.role() == Role.COORDINATOR;
         SupervisionView current = history.stream()
                 .filter(s -> SupervisionStatus.LIVE.contains(s.getStatus())).findFirst()
                 .map(s -> supervision(s, names, coordinator)).orElse(null);
@@ -113,7 +137,11 @@ public class RoundViews {
                         .map(s -> new Member(s.getId(), s.getName(), s.getInterests(),
                                 s.getSkills().stream().sorted().toList()))
                         .toList(),
-                current, refusals);
+                current, refusals,
+                panel.stream().map(e -> new EvaluationView(e.getId(), e.getFaculty().getName(),
+                        e.getFaculty().getId().equals(user.facultyId()), e.getMark(), e.getComment(),
+                        coordinator ? e.getScore() : null, coordinator ? e.getMatchedArea() : null))
+                        .toList());
     }
 
     private static SupervisionView supervision(Supervision s, Map<Long, String> names,

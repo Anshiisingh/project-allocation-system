@@ -9,6 +9,7 @@ import dev.allocation.common.ApiException;
 import dev.allocation.nlp.Nlp;
 import dev.allocation.nlp.NlpClient;
 import dev.allocation.people.Student;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -48,7 +49,9 @@ public class GroupingService {
 
     private Nlp.GroupRequest prepare(long roundId) {
         AllocationRound round = lockForGrouping(roundId);
+        // In a fixed order, so that the same students always give the same teams.
         List<Nlp.StudentIn> students = round.getStudents().stream()
+                .sorted(Comparator.comparing(Student::getId))
                 .map(s -> new Nlp.StudentIn(s.getId(), s.getInterests(), List.copyOf(s.getSkills())))
                 .toList();
         return new Nlp.GroupRequest(students, round.getTeamSize(), round.getSkillWeight());

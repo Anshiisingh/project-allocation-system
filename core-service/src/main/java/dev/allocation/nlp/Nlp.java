@@ -44,6 +44,19 @@ public final class Nlp {
     public record MatchResponse(List<MatchOut> matches, String model) {
     }
 
+    public record PanelRequest(List<TeamIn> teams, List<FacultyIn> faculty,
+                               List<Exclusion> exclusions, int size, int maxLoad) {
+    }
+
+    public record PanelOut(long teamId, List<Candidate> evaluators) {
+    }
+
+    public record PanelResponse(List<PanelOut> panels, String model) {
+    }
+
+    public record Expertise(List<String> titles, List<String> expertise) {
+    }
+
     public record SummaryRequest(String text) {
     }
 

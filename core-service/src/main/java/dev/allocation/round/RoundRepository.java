@@ -21,7 +21,9 @@ public interface RoundRepository extends JpaRepository<AllocationRound, Long> {
                     select 1 from r.students s where s.id = :studentId))
               and (:facultyId is null or exists (
                     select 1 from Supervision v where v.team.round = r and v.faculty.id = :facultyId
-                      and v.status in (PROPOSED, ACCEPTED)))
+                      and v.status in (PROPOSED, ACCEPTED))
+                    or exists (
+                    select 1 from Evaluation e where e.team.round = r and e.faculty.id = :facultyId))
             order by r.id desc""")
     List<AllocationRound> visibleTo(Long studentId, Long facultyId);
 }

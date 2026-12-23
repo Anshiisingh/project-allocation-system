@@ -29,15 +29,18 @@ public class RoundService {
     private final SupervisionRepository supervisions;
     private final StudentRepository students;
     private final ReportRepository reports;
+    private final EvaluationRepository evaluations;
     private final AuditLog audit;
 
     RoundService(RoundRepository rounds, TeamRepository teams, SupervisionRepository supervisions,
-                 StudentRepository students, ReportRepository reports, AuditLog audit) {
+                 StudentRepository students, ReportRepository reports,
+                 EvaluationRepository evaluations, AuditLog audit) {
         this.rounds = rounds;
         this.teams = teams;
         this.supervisions = supervisions;
         this.students = students;
         this.reports = reports;
+        this.evaluations = evaluations;
         this.audit = audit;
     }
 
@@ -117,8 +120,13 @@ public class RoundService {
             throw ApiException.conflict((total - finished.size()) + " of " + total
                     + " teams do not have an approved final report yet");
         }
+        long unmarked = evaluations.findByTeamRoundIdOrderById(roundId).stream()
+                .filter(e -> e.getMark() == null).count();
+        if (unmarked > 0) {
+            throw ApiException.conflict(unmarked + " panel marks are still missing");
+        }
         round.moveTo(CLOSED);
-        audit.record(roundId, actor.email(), "CLOSED", "All final reports approved");
+        audit.record(roundId, actor.email(), "CLOSED", "All final reports approved and marked");
     }
 
     private AllocationRound lock(long roundId) {

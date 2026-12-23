@@ -46,12 +46,30 @@ with the highest total similarity. A property test compares it with brute force 
   instead of 18 of the 24 paraphrased interests found the right field. It is now used only to say which
   area matched.
 
+## Evaluation panels (`assign_panels`)
+
+A panel needs several different people, and the Hungarian algorithm could give one person two seats on
+the same panel. So this is a small integer program, solved with HiGHS through SciPy: maximise
+similarity, exactly `size` evaluators per team, never the supervisor, and at most an even share of
+panels plus one. A person's next panel always costs a little more than the last. This too is compared
+with brute force in a property test.
+
+Marks are independent: panel members see only their own, the supervisor sees none, and students see
+them when the round closes. Panels cannot change after the first mark.
+
+## Expertise from publications (`orcid.py`)
+
+The public ORCID API lists a person's works. The phrases closest to the average meaning of the titles
+are suggested as expertise, with the same function that names teams. A coordinator edits them before
+saving, because titles also hold words like "workshop" and "report".
+
 ## Summaries (`summarize.py`)
 
 - **Extractive:** picks the most central sentences and avoids picking similar ones twice. It cannot
   invent anything, but it can leave out context.
 - **Abstractive:** DistilBART writes new sentences. Long reports are split at sentence boundaries,
-  summarised in parts, and then once more as a whole.
+  summarised in parts, and then once more as a whole. The published weights are in Python's pickle
+  format, which can run code when loaded, so the safetensors conversion is used, at a pinned commit.
 
 The response always says which method was used. Each sentence comes with its closest source sentence
 and any number that the report does not contain. This catches invented figures. It does not catch a
@@ -73,5 +91,5 @@ the supervisors, because capacity crosses rounds. Both situations have tests.
 reported as "not found", so ids reveal nothing. Match scores are shown to coordinators only.
 
 **Summaries run after the commit**, on another thread. If that fails, the report is safe and the
-summary can be requested again. If the service stops in the middle, the summary stays pending until
-someone requests it again through `POST /api/reports/{id}/summary`.
+summary can be requested again. Two summaries are written at a time, so a whole class submitting on
+the same evening makes a queue instead of an overloaded server. A restart picks the queue up again.

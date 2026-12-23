@@ -144,11 +144,15 @@ class DistilBart:
         with self._lock:
             if self._loaded is None:
                 try:
+                    import torch
                     from transformers import AutoModelForSeq2SeqLM, AutoTokenizer
 
                     tokenizer = AutoTokenizer.from_pretrained(self.name, revision=self._revision)
                     model = AutoModelForSeq2SeqLM.from_pretrained(
-                        self.name, revision=self._revision
+                        self.name,
+                        revision=self._revision,
+                        use_safetensors=True,
+                        dtype=torch.float32,  # stored as float16, which is slow on a CPU
                     )
                 except (ImportError, OSError) as error:
                     raise AbstractiveUnavailable(str(error)) from error
@@ -175,4 +179,5 @@ class DistilBart:
                 min_length=min(40, length // 3),
                 no_repeat_ngram_size=3,
             )
-        return tokenizer.decode(output[0], skip_special_tokens=True).strip()
+        text = tokenizer.decode(output[0], skip_special_tokens=True).strip()
+        return re.sub(r"\s+([.,;:!?])", r"\1", text)  # its training data had "word ." spacing

@@ -221,7 +221,49 @@ function roundList(rounds) {
         async (f) => {
           const created = await api("POST", "/rounds", { name: f.name, teamSize: Number(f.teamSize), skillWeight: Number(f.skillWeight) });
           roundId = created.round.id;
-        })));
+        })),
+    addSupervisor());
+}
+
+function addSupervisor() {
+  const orcid = el("input", { placeholder: "0000-0002-1825-0097", autocomplete: "off" });
+  const expertise = el("textarea", { name: "expertise", required: true, maxLength: 4000 });
+  const note = el("p", { className: "muted small", role: "status" });
+  const lookUp = el("button", { type: "button", className: "plain" }, "Suggest from publications");
+  // Fills in the form instead of redrawing the page, so `action` does not fit here.
+  lookUp.addEventListener("click", async () => {
+    lookUp.disabled = true;
+    note.textContent = "Reading publications…";
+    try {
+      const found = await api("GET", "/faculty/expertise?orcid=" + encodeURIComponent(orcid.value.trim()));
+      if (found.expertise.length) expertise.value = found.expertise.join(", ");
+      note.textContent = found.titles.length
+        ? `Suggested from ${found.titles.length} titles. Please check and edit it.`
+        : "This ORCID record has no public works.";
+    } catch (error) {
+      note.textContent = error.message;
+    } finally {
+      lookUp.disabled = false;
+    }
+  });
+  return el("details", { className: "card" },
+    el("summary", {}, "Add a supervisor"),
+    form(
+      [
+        field("Name", el("input", { name: "name", required: true, maxLength: 200 })),
+        field("Email", el("input", { name: "email", type: "email", required: true })),
+        field("Department", el("input", { name: "department", required: true, maxLength: 200 })),
+        field("ORCID iD (optional, only used to suggest the expertise)", orcid),
+        el("p", {}, lookUp), note,
+        field("Expertise, separated by commas", expertise),
+        field("How many teams at most", el("input", { name: "capacity", type: "number", min: 0, max: 100, value: 2, required: true })),
+        field("First password", el("input", { name: "password", type: "password", minLength: 8, maxLength: 72, required: true, autocomplete: "new-password" })),
+      ],
+      "Add supervisor",
+      async (f) => {
+        await api("POST", "/faculty", { ...f, capacity: Number(f.capacity) });
+        return f.name + " was added.";
+      }));
 }
 
 function roundView({ round, teams, events }) {
@@ -249,11 +291,34 @@ function roundView({ round, teams, events }) {
         el("span", { className: "muted" },
           teams.length ? `${teams.length} teams, ${accepted} with an accepted supervisor` : "No teams yet"))),
     round.status === "GROUPED" && swapForm(round, teams),
+    round.status === "ACTIVE" && !teams.some((t) => t.evaluations.some((e) => e.mark !== null)) && panelForm(round, teams),
     el("div", { className: "teams" }, teams.map((t) => coordinatorTeam(round, t))),
     el("details", { className: "card" },
       el("summary", {}, "History"),
       el("div", { className: "scroll" }, el("table", {}, events.map((e) => el("tr", {},
         el("td", {}, new Date(e.at).toLocaleString()), el("td", {}, e.action), el("td", {}, e.detail), el("td", {}, e.actor)))))));
+}
+
+function panelForm(round, teams) {
+  const formed = teams.some((t) => t.evaluations.length > 0);
+  return el("details", { className: "card", open: !formed },
+    el("summary", {}, formed ? "Form the evaluation panels again" : "Form evaluation panels"),
+    el("p", { className: "muted" }, "Each final report is marked by people who know the field but do not supervise the team."),
+    form(
+      [field("Evaluators per team", el("input", { name: "size", type: "number", min: 1, max: 5, value: 2, required: true }))],
+      "Form panels",
+      async (f) => { await api("POST", `/rounds/${round.id}/panels`, { size: Number(f.size) }); },
+      "Forming panels…"));
+}
+
+function marks(team) {
+  const given = team.evaluations.filter((e) => e.mark !== null);
+  const average = given.reduce((sum, e) => sum + e.mark, 0) / given.length;
+  return team.evaluations.length > 0 && el("div", { className: "supervisor" },
+    el("strong", {}, "Evaluation panel"),
+    team.evaluations.map((e) => el("p", { className: "small" },
+      e.facultyName + (e.matchedArea ? `, on “${e.matchedArea}”` : "") + (e.mark === null ? ": no mark yet" : `: ${e.mark}/100. ${e.comment}`))),
+    given.length > 1 && el("p", {}, `Average ${average.toFixed(1)}/100`));
 }
 
 function swapForm(round, teams) {
@@ -296,6 +361,7 @@ function coordinatorTeam(round, team) {
         el("summary", {}, "Closest supervisors"),
         el("table", {}, s.candidates.map((c) => el("tr", {},
           el("td", {}, c.name), el("td", {}, c.matchedArea), el("td", { className: "num" }, c.score.toFixed(2))))))),
+    marks(team),
     team.refusals.map((r) => el("p", { className: "small warn" }, `${r.facultyName} declined: ${r.reason}`)),
     open && el("details", {},
       el("summary", {}, "Choose a supervisor by hand"),
@@ -333,7 +399,8 @@ function studentTeam(round, team) {
   return el("div", { className: "stack" },
     el("section", { className: "card" },
       el("h2", {}, "Your team"), topic(team), members(team),
-      el("p", {}, s ? `Supervisor: ${s.facultyName}${s.status === "PROPOSED" ? " (not confirmed yet)" : ""}` : "No supervisor yet")),
+      el("p", {}, s ? `Supervisor: ${s.facultyName}${s.status === "PROPOSED" ? " (not confirmed yet)" : ""}` : "No supervisor yet"),
+      marks(team)),
     !s && (round.status === "GROUPED" || round.status === "MATCHED") && el("section", { className: "card" },
       el("h2", {}, team.topicTitle ? "Change your topic" : "Propose a topic"),
       el("p", { className: "muted" }, "Supervisors are matched on this. Without it, your team’s interests are used."),
@@ -352,16 +419,30 @@ function studentTeam(round, team) {
 
 function facultyTeam(round, team) {
   const s = team.supervision;
+  const mine = team.evaluations.find((e) => e.mine); // set only for a panel member
+  const finished = team.reports.some((r) => r.stage === "FINAL" && r.review === "APPROVED");
   return el("div", { className: "stack" },
     el("section", { className: "card" },
-      el("h2", {}, "Team " + team.number), topic(team), members(team),
-      s.status === "PROPOSED" && el("div", { className: "row" },
+      el("div", { className: "row spread" },
+        el("h2", {}, "Team " + team.number),
+        el("span", { className: "muted" }, mine ? "You are on the evaluation panel" : s.status === "PROPOSED" ? "You are proposed as supervisor" : "You are the supervisor")),
+      topic(team), members(team),
+      mine && el("p", {}, mine.mark !== null ? `Your mark: ${mine.mark}/100. ${mine.comment}`
+        : finished ? "" : "You can give a mark once the final report is approved."),
+      mine && finished && round.status === "ACTIVE" && form(
+        [
+          field("Mark (0 to 100)", el("input", { name: "mark", type: "number", min: 0, max: 100, required: true, value: mine.mark ?? "" })),
+          field("Comment for the team", el("textarea", { name: "comment", required: true, maxLength: 2000, value: mine.comment ?? "" })),
+        ],
+        "Save mark",
+        async (f) => { await api("POST", "/evaluations/" + mine.id, { mark: Number(f.mark), comment: f.comment }); return "Mark saved."; }),
+      !mine && s.status === "PROPOSED" && el("div", { className: "row" },
         action("Accept", () => api("POST", `/supervisions/${s.id}/accept`)),
         action("Decline", () => {
           const reason = prompt("Why are you declining? The coordinator will see this.");
           return reason ? api("POST", `/supervisions/${s.id}/decline`, { reason }) : false;
         }, { plain: true }))),
-    team.reports.toReversed().map((r) => reportCard(r, round.status === "ACTIVE")));
+    team.reports.toReversed().map((r) => reportCard(r, !mine && round.status === "ACTIVE")));
 }
 
 // --- drawing

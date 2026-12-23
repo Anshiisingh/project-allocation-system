@@ -94,6 +94,14 @@ def main():
         report = call("GET", f"/teams/{team['id']}/reports", student)[0]
     assert report["summaryStatus"] == "READY", report["summaryStatus"]
     print(f"\nSummary ({report['summaryMethod']}, {report['summaryModel']}):\n{report['summary']}")
+
+    teams = call("POST", f"/rounds/{round_id}/panels", BOSS, {"size": 2})["teams"]
+    by_name = {f["name"]: f for f in faculty.values()}
+    for t in teams:
+        names = [e["facultyName"] for e in t["evaluations"]]
+        assert len(set(names)) == 2 and supervisor_of(t)["name"] not in names
+    panels = [sum(f["name"] == e["facultyName"] for t in teams for e in t["evaluations"]) for f in faculty.values()]
+    print(f"\n{len(teams)} evaluation panels of 2, with {min(panels)} to {max(panels)} per person")
     if keep_open:
         print(f"\nStudent: {student}\nSupervisor: {supervisor_of(team)['email']}\nCoordinator: {BOSS}")
         return
@@ -106,6 +114,11 @@ def main():
         while len(call("GET", f"/teams/{t['id']}/reports", reader)) < 3:
             new = call("POST", f"/teams/{t['id']}/reports", writer, {"content": REPORT}, 201)
             call("POST", f"/reports/{new['id']}/review", reader, {"approved": True})
+    call("POST", f"/rounds/{round_id}/close", BOSS, expect=409)
+    for t in teams:
+        for e in t["evaluations"]:
+            call("POST", f"/evaluations/{e['id']}", by_name[e["facultyName"]]["email"],
+                 {"mark": 75, "comment": "Clear and honest about its limits"})
     status = call("POST", f"/rounds/{round_id}/close", BOSS)["round"]["status"]
     print(f"\nRound {status}")
 

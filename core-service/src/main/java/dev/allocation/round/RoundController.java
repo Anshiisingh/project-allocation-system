@@ -42,20 +42,29 @@ class RoundController {
     record NewSupervisor(@NotNull Long facultyId, @NotBlank @Size(max = 500) String reason) {
     }
 
+    record NewPanels(@Min(1) @Max(5) int size) {
+    }
+
+    record Mark(@NotNull @Min(0) @Max(100) Integer mark, @NotBlank @Size(max = 2000) String comment) {
+    }
+
     record Decline(@NotBlank @Size(max = 500) String reason) {
     }
 
     private final RoundService rounds;
     private final GroupingService grouping;
     private final MatchingService matching;
+    private final PanelService panels;
     private final RoundViews views;
     private final Access access;
 
     RoundController(RoundService rounds, GroupingService grouping, MatchingService matching,
+                    PanelService panels,
                     RoundViews views, Access access) {
         this.rounds = rounds;
         this.grouping = grouping;
         this.matching = matching;
+        this.panels = panels;
         this.views = views;
         this.access = access;
     }
@@ -106,6 +115,22 @@ class RoundController {
     RoundViews.RoundDetail activate(@PathVariable long id, @AuthenticationPrincipal CurrentUser user) {
         rounds.activate(id, user);
         return views.detail(id, user);
+    }
+
+    @PostMapping("/rounds/{id}/panels")
+    @PreAuthorize("hasRole('COORDINATOR')")
+    RoundViews.RoundDetail panels(@PathVariable long id, @Valid @RequestBody NewPanels body,
+                                  @AuthenticationPrincipal CurrentUser user) {
+        panels.form(id, body.size(), user);
+        return views.detail(id, user);
+    }
+
+    @PostMapping("/evaluations/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasRole('FACULTY')")
+    void mark(@PathVariable long id, @Valid @RequestBody Mark body,
+              @AuthenticationPrincipal CurrentUser user) {
+        panels.mark(id, body.mark(), body.comment(), user);
     }
 
     @PostMapping("/rounds/{id}/close")

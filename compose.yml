@@ -19,7 +19,8 @@ services:
     build:
       context: nlp-service
       args:
-        EXTRAS: ${NLP_EXTRAS:-}
+        # Start with NLP_EXTRAS= (empty) for a much smaller image that only extracts sentences.
+        EXTRAS: ${NLP_EXTRAS---extra abstractive}
     volumes:
       - models:/models
 

@@ -2,7 +2,7 @@ FROM python:3.13-slim AS build
 RUN pip install --no-cache-dir uv
 WORKDIR /app
 ENV UV_LINK_MODE=copy UV_COMPILE_BYTECODE=1
-# Set to "--extra abstractive" to include PyTorch and Transformers (a much larger image).
+# "--extra abstractive" adds PyTorch and Transformers, which the model-written summaries need.
 ARG EXTRAS=""
 COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project ${EXTRAS}

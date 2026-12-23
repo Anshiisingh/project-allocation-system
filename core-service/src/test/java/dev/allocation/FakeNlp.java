@@ -27,6 +27,7 @@ class FakeNlp extends NlpClient {
     volatile boolean ignoreCapacity;
     volatile boolean loseAStudent;
     volatile boolean summariesDown;
+    volatile boolean panelOfSupervisors;
     volatile Runnable duringMatch = () -> { };
     volatile Nlp.MatchRequest lastMatch;
 
@@ -38,6 +39,7 @@ class FakeNlp extends NlpClient {
         ignoreCapacity = false;
         loseAStudent = false;
         summariesDown = false;
+        panelOfSupervisors = false;
         duringMatch = () -> { };
     }
 
@@ -72,6 +74,22 @@ class FakeNlp extends NlpClient {
                     List.of(new Nlp.Candidate(pick.id(), 0.7, "area"))));
         }
         return new Nlp.MatchResponse(matches, "fake");
+    }
+
+    /** Puts everyone who is not excluded in order of id, or the supervisor if told to misbehave. */
+    @Override
+    public Nlp.PanelResponse panels(Nlp.PanelRequest request) {
+        return new Nlp.PanelResponse(request.teams().stream().map(team -> new Nlp.PanelOut(team.id(),
+                request.faculty().stream()
+                        .filter(f -> panelOfSupervisors == request.exclusions()
+                                .contains(new Nlp.Exclusion(team.id(), f.id())))
+                        .limit(request.size())
+                        .map(f -> new Nlp.Candidate(f.id(), 0.6, "area")).toList())).toList(), "fake");
+    }
+
+    @Override
+    public Nlp.Expertise expertise(String orcid) {
+        return new Nlp.Expertise(List.of("A title"), List.of("soil"));
     }
 
     @Override
