@@ -20,10 +20,12 @@ This is a **from-scratch rebuild, written in December 2026**, of a university pr
 > Biomedical Health Informatics (IC3ECSBHI)*, 2026, pp. 340–345.
 > [doi:10.1109/IC3ECSBHI67834.2026.11468873](https://doi.org/10.1109/IC3ECSBHI67834.2026.11468873)
 
-It covers the four modules named in the paper's abstract: faculty recommendation, student grouping,
-evaluation panels and abstractive report summaries. The paper also uses Google Scholar and
-institutional records. This rebuild reads only ORCID, because Google Scholar has no public API, and
-it has no access to a university's records. An
+The original was a team project, in which I worked mostly on the AI/ML part.
+
+This rebuild covers the four modules named in the paper's abstract: faculty recommendation, student
+grouping, evaluation panels and abstractive report summaries. The paper also uses Google Scholar and
+institutional records. I read only ORCID here, because Google Scholar has no public API, and
+I have no access to a university's records. An
 [earlier prototype](https://github.com/SankalpGoel/smart_system_for_project_allocation_and_mapping)
 by Sankalp Goel is public; no code from it is used here. The design choices and every number below
 belong to this rebuild and are **not** results from the paper.
