@@ -45,6 +45,11 @@ public class NlpClient {
         return post("/v1/matches", request, Nlp.MatchResponse.class);
     }
 
+    /** Takes the same input as a match, and says where one more place would help. */
+    public Nlp.BottleneckResponse bottlenecks(Nlp.MatchRequest request) {
+        return post("/v1/bottlenecks", request, Nlp.BottleneckResponse.class);
+    }
+
     public Nlp.RecommendResponse recommend(Nlp.RecommendRequest request) {
         return post("/v1/recommendations", request, Nlp.RecommendResponse.class);
     }

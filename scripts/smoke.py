@@ -97,6 +97,44 @@ def upload(team_id, user):
         return json.load(response)
 
 
+def question_the_matching(name, faculty):
+    """With one place per supervisor not every team gets the best person, so there is something to ask."""
+    for f in faculty.values():
+        call("PUT", f"/faculty/{f['id']}", BOSS, f | {"capacity": 1})
+    round_id = call("POST", "/rounds", BOSS, {"name": name, "teamSize": 4, "skillWeight": 0.15})["round"]["id"]
+    call("POST", f"/rounds/{round_id}/group", BOSS)
+    print("\nOne place per supervisor:")
+    options = call("GET", f"/rounds/{round_id}/match-options", BOSS)
+    for way in options:
+        print(f"  {'Protect weak matches' if way['protectWeak'] else 'Best overall fit':<20} average "
+              f"{way['average']:.3f}, weakest {way['weakest']:.2f}, {way['weakMatches']} of {way['teams']} weak")
+    teams = call("POST", f"/rounds/{round_id}/match", BOSS, {"protectWeak": False})["teams"]
+    weakest = min(t["supervision"]["score"] for t in teams)
+    assert abs(weakest - options[0]["weakest"]) < 1e-6, "matching does what the comparison showed"
+    found = call("GET", f"/rounds/{round_id}/bottlenecks", BOSS)["bottlenecks"]
+    assert found and all(b["gain"] > 0 for b in found)
+    for b in found:
+        print(f"  one more place for {b['name']}: {b['gain']:+.2f}, teams that change: {len(b['moves'])}")
+
+    # Give the weakest team the person who fits best, who is taken by somebody else.
+    team = min(teams, key=lambda t: t["supervision"]["score"])
+    wanted = team["supervision"]["candidates"][0]["facultyId"]
+    path = f"/teams/{team['id']}/what-if"
+    answer = call("GET", f"{path}?facultyId={wanted}", BOSS)
+    moves = [{"teamId": m["teamId"], "facultyId": m["toFacultyId"]} for m in answer["moves"]]
+    assert len(moves) > 1 and answer["change"] <= 0, "the best overall fit cannot be improved"
+    call("POST", path, BOSS, {"facultyId": wanted, "reason": "Incomplete", "moves": moves[1:]}, 409)
+    call("POST", path, BOSS, {"facultyId": wanted, "reason": "Knows the client", "moves": moves})
+    expected = {t["id"]: t["supervision"]["facultyId"] for t in teams} | {
+        m["teamId"]: m["facultyId"] for m in moves}
+    teams = call("GET", f"/rounds/{round_id}", BOSS)["teams"]
+    assert {t["id"]: t["supervision"]["facultyId"] for t in teams} == expected, "only the shown moves were made"
+    print(f"  giving team {team['number']} to {faculty[wanted]['name']}: other teams moved: {len(moves) - 1}, "
+          f"total fit {answer['change']:+.2f}")
+    for f in faculty.values():
+        call("PUT", f"/faculty/{f['id']}", BOSS, f)
+
+
 def main():
     page = urllib.request.urlopen(URL.removesuffix("/api") + "/").read()
     assert b'<div id="root">' in page, "the web page is served"
@@ -200,6 +238,8 @@ def main():
                  {"mark": 75, "comment": "Clear and honest about its limits"})
     status = call("POST", f"/rounds/{round_id}/close", BOSS)["round"]["status"]
     print(f"\nRound {status}")
+
+    question_the_matching(name + ", tight", faculty)
 
 
 if __name__ == "__main__":

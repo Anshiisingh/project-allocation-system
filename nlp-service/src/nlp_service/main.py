@@ -11,9 +11,11 @@ from . import documents, grouping, matching, orcid, summarize
 from .config import Settings
 from .embeddings import Embedder, MiniLmEmbedder
 from .schemas import (
+    BottleneckOut,
+    BottleneckResponse,
     Candidate,
+    Change,
     DocumentResponse,
-    Exclusion,
     ExpertiseResponse,
     FacultyIn,
     GroupRequest,
@@ -21,6 +23,7 @@ from .schemas import (
     MatchOut,
     MatchRequest,
     MatchResponse,
+    Pair,
     PanelOut,
     PanelRequest,
     PanelResponse,
@@ -37,14 +40,14 @@ from .schemas import (
 log = logging.getLogger("uvicorn.error")
 
 
-def _excluded_pairs(
-    exclusions: list[Exclusion], teams: list[TeamIn], faculty: list[FacultyIn]
+def _indices(
+    pairs: list[Pair], teams: list[TeamIn], faculty: list[FacultyIn]
 ) -> set[tuple[int, int]]:
     team_index = {t.id: i for i, t in enumerate(teams)}
     faculty_index = {f.id: i for i, f in enumerate(faculty)}
     return {
         (team_index[e.team_id], faculty_index[e.faculty_id])
-        for e in exclusions
+        for e in pairs
         if e.team_id in team_index and e.faculty_id in faculty_index
     }
 
@@ -105,10 +108,16 @@ def create_app(
         similarity = matching.similarity(
             model, [t.text for t in body.teams], [f.expertise for f in body.faculty]
         )
-        excluded = _excluded_pairs(body.exclusions, body.teams, body.faculty)
+        excluded = _indices(body.exclusions, body.teams, body.faculty)
         try:
             chosen = matching.assign(
-                similarity.scores, [f.capacity for f in body.faculty], excluded, body.load_penalty
+                similarity.scores,
+                [f.capacity for f in body.faculty],
+                excluded,
+                body.load_penalty,
+                body.protect_weak,
+                pinned=dict(_indices(body.pinned, body.teams, body.faculty)),
+                current=dict(_indices(body.current, body.teams, body.faculty)),
             )
         except matching.Infeasible as error:
             raise HTTPException(status_code=409, detail=str(error)) from error
@@ -132,6 +141,43 @@ def create_app(
                 )
             )
         return MatchResponse(matches=result, model=model.name)
+
+    @app.post("/v1/bottlenecks")
+    def bottlenecks(body: MatchRequest, request: Request) -> BottleneckResponse:
+        """Where one more place would help the most, for the same input as a match."""
+        model: Embedder = request.app.state.embedder
+        scores = matching.similarity(
+            model, [t.text for t in body.teams], [f.expertise for f in body.faculty]
+        ).scores
+        missing, found = matching.bottlenecks(
+            scores,
+            [f.capacity for f in body.faculty],
+            _indices(body.exclusions, body.teams, body.faculty),
+            body.load_penalty,
+            body.protect_weak,
+        )
+
+        def change(team: int, before: int | None, after: int) -> Change:
+            return Change(
+                team_id=body.teams[team].id,
+                from_faculty_id=None if before is None else body.faculty[before].id,
+                to_faculty_id=body.faculty[after].id,
+                from_score=None if before is None else float(scores[team, before]),
+                to_score=float(scores[team, after]),
+            )
+
+        return BottleneckResponse(
+            without_place=missing,
+            bottlenecks=[
+                BottleneckOut(
+                    faculty_id=body.faculty[b.member].id,
+                    placed=b.placed,
+                    gain=b.gain,
+                    changes=[change(*c) for c in b.changes],
+                )
+                for b in found[:5]
+            ],
+        )
 
     @app.post("/v1/recommendations")
     def recommendations(body: RecommendRequest, request: Request) -> RecommendResponse:
@@ -163,7 +209,7 @@ def create_app(
                 similarity.scores,
                 body.size,
                 body.max_load,
-                _excluded_pairs(body.exclusions, body.teams, body.faculty),
+                _indices(body.exclusions, body.teams, body.faculty),
             )
         except matching.Infeasible as error:
             raise HTTPException(status_code=409, detail=str(error)) from error

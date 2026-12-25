@@ -31,6 +31,7 @@ public class AllocationRound {
     private Instant createdAt = Instant.now();
     private String academicYear;
     private String semester;
+    private boolean protectWeak;
     private Instant selectionDeadline;
 
     @ManyToMany
@@ -42,12 +43,13 @@ public class AllocationRound {
     }
 
     public AllocationRound(String name, int teamSize, double skillWeight, String academicYear,
-                           String semester, Collection<Student> students) {
+                           String semester, boolean protectWeak, Collection<Student> students) {
         this.name = name;
         this.teamSize = teamSize;
         this.skillWeight = skillWeight;
         this.academicYear = academicYear;
         this.semester = semester;
+        this.protectWeak = protectWeak;
         this.students.addAll(students);
     }
 
@@ -60,6 +62,10 @@ public class AllocationRound {
 
     void moveTo(RoundStatus next) {
         this.status = next;
+    }
+
+    void setProtectWeak(boolean protectWeak) {
+        this.protectWeak = protectWeak;
     }
 
     void openSelection(Instant deadline) {
@@ -104,6 +110,11 @@ public class AllocationRound {
 
     public String getSemester() {
         return semester;
+    }
+
+    /** Whether some of the total fit is given up to help the teams with the weakest match. */
+    public boolean isProtectWeak() {
+        return protectWeak;
     }
 
     public Instant getSelectionDeadline() {

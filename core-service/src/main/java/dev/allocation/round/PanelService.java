@@ -67,7 +67,7 @@ public class PanelService {
                 members.stream().map(f -> new Nlp.FacultyIn(f.getId(), f.getExpertise(),
                         f.getCapacity())).toList(),
                 supervisorByTeam(roundId).entrySet().stream()
-                        .map(e -> new Nlp.Exclusion(e.getKey(), e.getValue())).toList(),
+                        .map(e -> new Nlp.TeamFaculty(e.getKey(), e.getValue())).toList(),
                 size, maxLoad);
     }
 

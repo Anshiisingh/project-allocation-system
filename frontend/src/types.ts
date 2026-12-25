@@ -13,6 +13,7 @@ export interface Round {
   skillWeight: number;
   academicYear: string | null;
   semester: string | null;
+  protectWeak: boolean;
   selectionDeadline: string | null;
   students: number;
 }
@@ -61,6 +62,23 @@ export interface RoundDetail {
   round: Round;
   teams: Team[];
   events: { at: string; actor: string; action: string; detail: string }[];
+}
+
+export interface MatchOption { protectWeak: boolean; average: number; weakest: number; weakMatches: number; teams: number }
+export interface Move {
+  teamId: number;
+  teamNumber: number;
+  fromName: string | null;
+  fromScore: number | null;
+  toFacultyId: number;
+  toName: string;
+  toScore: number;
+  matchedArea: string | null;
+}
+export interface WhatIf { moves: Move[]; change: number }
+export interface Bottlenecks {
+  withoutPlace: number;
+  bottlenecks: { facultyId: number; name: string; capacity: number; placed: number; gain: number; moves: Move[] }[];
 }
 
 export type Progress = "NOTHING_YET" | "IDEA" | "REQUESTED" | "IN_TEAM" | "SUPERVISOR_PROPOSED" | "ASSIGNED";

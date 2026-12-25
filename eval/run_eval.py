@@ -16,7 +16,7 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from nlp_service.config import Settings
 from nlp_service.embeddings import MiniLmEmbedder
 from nlp_service.grouping import form_teams, team_sizes
-from nlp_service.matching import assign, similarity
+from nlp_service.matching import WEAK, assign, similarity
 
 ROOT = Path(__file__).parent.parent
 COHORT = ROOT / "core-service/src/main/resources/demo/cohort.json"
@@ -134,7 +134,11 @@ def main() -> None:
     results["grouping"]["Best possible"] = {"same_topic_pairs": best_possible_pairs(topics, sizes)}
 
     # End to end: real teams, tight capacity (one team each), optimal versus one-by-one.
-    outcomes: dict[str, list] = {"Optimal": [], "One team at a time": []}
+    outcomes: dict[str, list] = {
+        "Optimal": [],
+        "Optimal, protecting weak matches": [],
+        "One team at a time": [],
+    }
     for seed in SEEDS:
         teams = form_teams(minilm.embed(texts), skills, TEAM_SIZE, 0.15, seed)
         team_texts = ["\n".join(texts[m] for m in t.members) for t in teams]
@@ -142,18 +146,21 @@ def main() -> None:
         capacities = [1] * len(faculty)
         for name, chosen in {
             "Optimal": assign(scores, capacities),
+            "Optimal, protecting weak matches": assign(scores, capacities, protect_weak=True),
             "One team at a time": greedy(scores, capacities),
         }.items():
             got = [scores[t, f] for t, f in enumerate(chosen)]
             fits = [
                 offered[f] in {topics[m] for m in teams[t].members} for t, f in enumerate(chosen)
             ]
-            outcomes[name].append((np.mean(got), np.min(got), np.mean(fits)))
+            weak = sum(s < WEAK for s in got)
+            outcomes[name].append((np.mean(got), np.min(got), np.mean(fits), weak))
     for name, rows in outcomes.items():
-        mean, worst, fit = np.mean(rows, axis=0)
+        mean, worst, fit, weak = np.mean(rows, axis=0)
         results["assignment"][name] = {
             "mean_similarity": float(mean),
             "worst_team_similarity": float(worst),
+            "weak_matches": float(weak),
             "supervisor_shares_a_member_topic": float(fit),
         }
 

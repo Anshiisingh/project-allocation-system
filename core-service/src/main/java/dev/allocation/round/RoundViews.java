@@ -20,7 +20,7 @@ public class RoundViews {
 
     public record RoundSummary(long id, String name, RoundStatus status, int teamSize,
                                double skillWeight, String academicYear, String semester,
-                               Instant selectionDeadline, int students) {
+                               boolean protectWeak, Instant selectionDeadline, int students) {
     }
 
     public record RoundDetail(RoundSummary round, List<TeamView> teams, List<Event> events) {
@@ -111,8 +111,8 @@ public class RoundViews {
 
     private static RoundSummary summary(AllocationRound r) {
         return new RoundSummary(r.getId(), r.getName(), r.getStatus(), r.getTeamSize(),
-                r.getSkillWeight(), r.getAcademicYear(), r.getSemester(), r.getSelectionDeadline(),
-                r.getStudents().size());
+                r.getSkillWeight(), r.getAcademicYear(), r.getSemester(), r.isProtectWeak(),
+                r.getSelectionDeadline(), r.getStudents().size());
     }
 
     private static boolean mayRead(Evaluation e, AllocationRound round, CurrentUser user) {

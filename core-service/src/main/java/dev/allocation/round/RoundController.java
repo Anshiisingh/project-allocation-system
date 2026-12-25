@@ -31,7 +31,11 @@ class RoundController {
                     @NotNull @Min(0) @Max(2) Double skillWeight,
                     @Size(max = 20) String academicYear,
                     @Size(max = 40) String semester,
+                    Boolean protectWeak,
                     Set<@NotNull Long> studentIds) {
+    }
+
+    record HowToMatch(Boolean protectWeak) {
     }
 
     record Swap(@NotNull Long firstStudentId, @NotNull Long secondStudentId) {
@@ -87,7 +91,7 @@ class RoundController {
     RoundViews.RoundDetail create(@Valid @RequestBody NewRound body,
                                   @AuthenticationPrincipal CurrentUser user) {
         long id = rounds.create(body.name(), body.teamSize(), body.skillWeight(),
-                body.academicYear(), body.semester(), body.studentIds(), user);
+                body.academicYear(), body.semester(), Boolean.TRUE.equals(body.protectWeak()), body.studentIds(), user);
         return views.detail(id, user);
     }
 
@@ -108,8 +112,9 @@ class RoundController {
 
     @PostMapping("/rounds/{id}/match")
     @PreAuthorize("hasRole('COORDINATOR')")
-    RoundViews.RoundDetail match(@PathVariable long id, @AuthenticationPrincipal CurrentUser user) {
-        matching.match(id, user);
+    RoundViews.RoundDetail match(@PathVariable long id, @RequestBody(required = false) HowToMatch body,
+                                 @AuthenticationPrincipal CurrentUser user) {
+        matching.match(id, body == null ? null : body.protectWeak(), user);
         return views.detail(id, user);
     }
 

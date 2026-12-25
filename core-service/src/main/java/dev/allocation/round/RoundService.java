@@ -46,7 +46,8 @@ public class RoundService {
 
     /** @param studentIds who takes part; null or empty enrols every student */
     public long create(String name, int teamSize, double skillWeight, String academicYear,
-                       String semester, Set<Long> studentIds, CurrentUser actor) {
+                       String semester, boolean protectWeak, Set<Long> studentIds,
+                       CurrentUser actor) {
         boolean everyone = studentIds == null || studentIds.isEmpty();
         List<Student> enrolled = everyone ? students.findAll() : students.findAllById(studentIds);
         if (!everyone && enrolled.size() != studentIds.size()) {
@@ -56,7 +57,8 @@ public class RoundService {
             throw ApiException.conflict("Add students before creating a round");
         }
         AllocationRound round = rounds.save(
-                new AllocationRound(name, teamSize, skillWeight, academicYear, semester, enrolled));
+                new AllocationRound(name, teamSize, skillWeight, academicYear, semester, protectWeak,
+                        enrolled));
         audit.record(round.getId(), actor.email(), "CREATED", enrolled.size() + " students enrolled");
         return round.getId();
     }

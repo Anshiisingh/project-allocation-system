@@ -5,7 +5,15 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from nlp_service.matching import Infeasible, assign, assign_panels, similarity, split_areas
+from nlp_service.matching import (
+    WEAK,
+    Infeasible,
+    assign,
+    assign_panels,
+    bottlenecks,
+    similarity,
+    split_areas,
+)
 
 
 def objective(choice, scores, penalty):
@@ -35,6 +43,62 @@ def test_matches_brute_force_optimum(teams, faculty, seed, penalty):
     assert chosen in feasible
     best = max(objective(c, scores, penalty) for c in feasible)
     assert objective(chosen, scores, penalty) == pytest.approx(best)
+
+
+def assignments(teams, capacities):
+    everyone = product(range(len(capacities)), repeat=teams)
+    return [c for c in everyone if all(c.count(f) <= n for f, n in enumerate(capacities))]
+
+
+@settings(max_examples=60, deadline=None)
+@given(st.integers(1, 5), st.integers(1, 4), st.integers(0, 10_000))
+def test_a_pinned_team_costs_the_others_as_little_as_possible(teams, faculty, seed):
+    rng = np.random.default_rng(seed)
+    scores = rng.random((teams, faculty))
+    capacities = rng.integers(1, 4, faculty).tolist()
+    pin = (int(rng.integers(teams)), int(rng.integers(faculty)))
+    feasible = [c for c in assignments(teams, capacities) if c[pin[0]] == pin[1]]
+    if not feasible:
+        with pytest.raises(Infeasible):
+            assign(scores, capacities, pinned=dict([pin]))
+        return
+    chosen = tuple(assign(scores, capacities, pinned=dict([pin])))
+    assert chosen in feasible
+    best = max(objective(c, scores, 0.02) for c in feasible)
+    assert objective(chosen, scores, 0.02) == pytest.approx(best)
+
+
+@settings(max_examples=60, deadline=None)
+@given(st.integers(1, 5), st.integers(1, 3), st.integers(0, 10_000))
+def test_bottlenecks_match_brute_force(teams, faculty, seed):
+    rng = np.random.default_rng(seed)
+    scores = rng.random((teams, faculty))
+    capacities = rng.integers(0, 3, faculty).tolist()
+    missing, found = bottlenecks(scores, capacities, load_penalty=0)
+    assert missing == max(0, teams - sum(capacities))
+    if missing:  # any extra place seats one more team
+        assert len(found) == faculty and all(b.placed == 1 for b in found)
+        return
+    best = max(objective(c, scores, 0) for c in assignments(teams, capacities))
+    gains = {b.member: b.gain for b in found}
+    for f in range(faculty):
+        more = [n + (g == f) for g, n in enumerate(capacities)]
+        gain = max(objective(c, scores, 0) for c in assignments(teams, more)) - best
+        assert gains.get(f, 0) == pytest.approx(gain, abs=0.0051)
+
+
+def test_protecting_weak_matches_gives_up_total_for_the_worst_team():
+    scores = np.array([[0.90, 0.60], [0.24, 0.02]])
+    assert assign(scores, [1, 1]) == [0, 1]
+    assert assign(scores, [1, 1], protect_weak=True) == [1, 0]
+    strong = scores + WEAK  # nothing is weak, so nothing changes
+    assert assign(strong, [1, 1], protect_weak=True) == assign(strong, [1, 1])
+
+
+def test_nobody_moves_for_a_tiny_improvement():
+    scores = np.array([[0.50, 0.51], [0.50, 0.50]])
+    assert assign(scores, [1, 1]) == [1, 0]
+    assert assign(scores, [1, 1], current={0: 0, 1: 1}) == [0, 1]
 
 
 def test_looks_past_the_first_teams_favourite():

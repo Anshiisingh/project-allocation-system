@@ -66,13 +66,24 @@ class FakeNlp extends NlpClient {
         Map<Long, Integer> left = new HashMap<>();
         request.faculty().forEach(f -> left.put(f.id(), ignoreCapacity ? 99 : f.capacity()));
         List<Nlp.MatchOut> matches = new ArrayList<>();
+        Map<Long, Long> fixed = new HashMap<>();
+        request.current().forEach(c -> fixed.put(c.teamId(), c.facultyId()));
+        request.pinned().forEach(p -> {
+            fixed.values().removeIf(f -> f == p.facultyId()); // makes room, as if all have one place
+            fixed.put(p.teamId(), p.facultyId());
+        });
+        fixed.values().forEach(f -> left.merge(f, -1, Integer::sum));
         for (Nlp.TeamIn team : request.teams()) {
+            if (fixed.containsKey(team.id())) {
+                matches.add(new Nlp.MatchOut(team.id(), fixed.get(team.id()), 0.6, "area", 2, List.of()));
+                continue;
+            }
             Nlp.FacultyIn pick = request.faculty().stream()
                     .filter(f -> left.get(f.id()) > 0)
-                    .filter(f -> !request.exclusions().contains(new Nlp.Exclusion(team.id(), f.id())))
+                    .filter(f -> !request.exclusions().contains(new Nlp.TeamFaculty(team.id(), f.id())))
                     .findFirst().orElseThrow();
             left.merge(pick.id(), -1, Integer::sum);
-            matches.add(new Nlp.MatchOut(team.id(), pick.id(), 0.7, "area", 1,
+            matches.add(new Nlp.MatchOut(team.id(), pick.id(), request.protectWeak() ? 0.5 : 0.7, "area", 1,
                     List.of(new Nlp.Candidate(pick.id(), 0.7, "area"))));
         }
         return new Nlp.MatchResponse(matches, "fake");
@@ -85,13 +96,21 @@ class FakeNlp extends NlpClient {
                 .limit(request.limit()).map(f -> new Nlp.Candidate(f.id(), 0.8, "area")).toList(), "fake");
     }
 
+    @Override
+    public Nlp.BottleneckResponse bottlenecks(Nlp.MatchRequest request) {
+        lastMatch = request;
+        return new Nlp.BottleneckResponse(0, List.of(new Nlp.Bottleneck(request.faculty().getFirst().id(), 0,
+                0.4, List.of(new Nlp.Change(request.teams().getFirst().id(), request.faculty().getLast().id(),
+                        request.faculty().getFirst().id(), 0.1, 0.5)))));
+    }
+
     /** Puts everyone who is not excluded in order of id, or the supervisor if told to misbehave. */
     @Override
     public Nlp.PanelResponse panels(Nlp.PanelRequest request) {
         return new Nlp.PanelResponse(request.teams().stream().map(team -> new Nlp.PanelOut(team.id(),
                 request.faculty().stream()
                         .filter(f -> panelOfSupervisors == request.exclusions()
-                                .contains(new Nlp.Exclusion(team.id(), f.id())))
+                                .contains(new Nlp.TeamFaculty(team.id(), f.id())))
                         .limit(request.size())
                         .map(f -> new Nlp.Candidate(f.id(), 0.6, "area")).toList())).toList(), "fake");
     }

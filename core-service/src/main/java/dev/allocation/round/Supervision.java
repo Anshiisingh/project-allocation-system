@@ -93,6 +93,11 @@ public class Supervision {
         return s;
     }
 
+    void chosenByHand(String reason) {
+        this.source = Source.MANUAL;
+        this.note = reason;
+    }
+
     void end(SupervisionStatus status, String note) {
         this.status = status;
         this.note = note;

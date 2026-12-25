@@ -47,12 +47,24 @@ public class MatchingService {
 
     /** Matches the teams that have no supervisor yet, so it can be repeated after a decline. */
     public void match(long roundId, CurrentUser actor) {
+        match(roundId, null, actor);
+    }
+
+    /** @param protectWeak how to match from now on, or null to keep the round's setting */
+    public void match(long roundId, Boolean protectWeak, CurrentUser actor) {
+        if (protectWeak != null) {
+            tx.executeWithoutResult(s -> {
+                AllocationRound round = lock(roundId);
+                round.require(GROUPED, MATCHED);
+                round.setProtectWeak(protectWeak);
+            });
+        }
         Nlp.MatchRequest request = tx.execute(s -> prepare(roundId));
         Nlp.MatchResponse response = nlp.match(request);
         tx.executeWithoutResult(s -> save(roundId, response, actor));
     }
 
-    private Nlp.MatchRequest prepare(long roundId) {
+    Nlp.MatchRequest prepare(long roundId) {
         AllocationRound round = lock(roundId);
         round.require(GROUPED, MATCHED);
         List<Supervision> history = supervisions.findByTeamRoundIdOrderById(roundId);
@@ -66,7 +78,7 @@ public class MatchingService {
                 open.stream().map(t -> new Nlp.TeamIn(t.getId(), t.matchingText())).toList(),
                 all.stream().map(f -> new Nlp.FacultyIn(f.getId(), f.getExpertise(),
                         free.get(f.getId()))).toList(),
-                declined(history));
+                declined(history), round.isProtectWeak(), List.of(), List.of());
     }
 
     private void save(long roundId, Nlp.MatchResponse response, CurrentUser actor) {
@@ -85,7 +97,8 @@ public class MatchingService {
         }
         round.moveTo(MATCHED);
         audit.record(roundId, actor.email(), "MATCHED", "Supervisors proposed for "
-                + response.matches().size() + " teams with " + response.model());
+                + response.matches().size() + " teams with " + response.model()
+                + (round.isProtectWeak() ? ", protecting weak matches" : ""));
     }
 
     @Transactional
@@ -143,9 +156,9 @@ public class MatchingService {
                 .filter(t -> !taken.contains(t.getId())).toList();
     }
 
-    private static List<Nlp.Exclusion> declined(List<Supervision> history) {
+    static List<Nlp.TeamFaculty> declined(List<Supervision> history) {
         return history.stream().filter(s -> s.getStatus() == SupervisionStatus.DECLINED)
-                .map(s -> new Nlp.Exclusion(s.getTeam().getId(), s.getFaculty().getId())).toList();
+                .map(s -> new Nlp.TeamFaculty(s.getTeam().getId(), s.getFaculty().getId())).toList();
     }
 
     private AllocationRound lock(long roundId) {

@@ -25,7 +25,8 @@ This is a **from-scratch rebuild, written in December 2026**, of a university pr
 The original was a team project. I did most of the Python recommendation and AI work, and Sankalp
 Goel did the Java part. His
 [repository of the prototype](https://github.com/SankalpGoel/smart_system_for_project_allocation_and_mapping)
-is public. This rebuild has the same features, but no code from it.
+is public. This rebuild has the same features, but no code from it, and adds
+[a way to question the result](#questioning-the-result).
 
 From the paper it covers the four modules named in the abstract: faculty recommendation, student
 grouping, evaluation panels and abstractive report summaries. The paper also uses Google Scholar and
@@ -69,6 +70,28 @@ flowchart LR
 | **Student** | Save an idea, get recommendations, send or withdraw a request, follow its status, propose a team topic, upload reports and read the summaries. |
 | **Supervisor** | Answer requests and proposals, see their workload, edit their profile and capacity, get expertise suggested from publications, review reports, mark as an evaluator. |
 | **Coordinator** | See workload and team status, manage people, set the deadline, form and change teams, choose supervisors by hand, form panels, read the history. |
+
+### Questioning the result
+
+An allocation affects people, so "the algorithm decided" is not a good answer. The similar systems I
+read about show a score or a finished list. Here a coordinator can also ask three things:
+
+- **Is there a fairer way?** The best overall fit can leave one team with a poor match. A second way
+  to match gives up some of the total to help the weakest teams. Both are shown side by side before
+  anything is saved.
+- **What if this team got someone else?** The system works out who else would have to move and what it
+  costs, with as little disruption as makes sense. The coordinator can then make exactly those
+  changes. If anything has changed since, it asks again instead of guessing.
+- **Where are places missing?** For each supervisor, what would improve if they could take one more
+  team, and for whom.
+
+Teams whose supervisor has accepted are never moved.
+
+![Two ways to match compared, and the supervisors whose extra place would help most](docs/img/compare.png)
+
+<img src="docs/img/what-if.png" width="420" alt="Giving team 7 another supervisor would also move team 14">
+
+*Both pictures show the demo class with one place per supervisor.*
 
 ![The coordinator's overview with team status and supervisor workload](docs/img/overview.png)
 
@@ -116,6 +139,19 @@ without the field's usual terms ("stopping people from stealing passwords").
 similarity is 0.53, against 0.47 when teams choose in turn. 90% of teams get a supervisor from a
 member's field, against 83%.
 
+**What does protecting weak matches cost?** Same setting, mean of 10 seeds. A match is weak below 0.25.
+
+| | Average | Weakest team | Weak matches (of 15) | Supervisor from a member's field |
+| --- | --- | --- | --- | --- |
+| One team at a time | 0.47 | 0.03 | 3.2 | 83% |
+| **Best overall fit (default)** | **0.53** | 0.09 | 1.9 | **90%** |
+| Protect weak matches | 0.52 | **0.14** | **1.7** | 87% |
+
+It is a trade, and a small one: the weakest team gains, but it usually still has a weak match, and
+slightly fewer teams get someone from their field. With the demo's normal number of places the two
+ways are almost the same. That is why it is a choice and not the default. Its strength was picked on
+this same synthetic class.
+
 Reproduce with `cd nlp-service && uv run python ../eval/run_eval.py`. The quality of the summaries
 has not been measured. In the few reports tried, DistilBART mostly copied whole sentences and left
 out the project's aim.
@@ -161,6 +197,8 @@ python3 scripts/smoke.py            # a whole round against the running stack
 - English only: the embedding model was trained mostly on English text.
 - A student who finds a supervisor alone takes a whole place. If many do, fewer places are left, and
   the remaining teams get weaker matches or none until a coordinator adds places.
+- "What if" needs a place for every team that has no supervisor. When places run short, the bottleneck
+  list says where to add one.
 - Nobody is notified by email. Requests and answers are shown after signing in.
 - Expertise suggested from titles is rough, above all for people with many different works. It is
   there to be edited.

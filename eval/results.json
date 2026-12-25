@@ -59,11 +59,19 @@
     "Optimal": {
       "mean_similarity": 0.5281425476074219,
       "worst_team_similarity": 0.09107855930924416,
+      "weak_matches": 1.9,
       "supervisor_shares_a_member_topic": 0.9000000000000001
+    },
+    "Optimal, protecting weak matches": {
+      "mean_similarity": 0.5188045084476471,
+      "worst_team_similarity": 0.14232735857367515,
+      "weak_matches": 1.7,
+      "supervisor_shares_a_member_topic": 0.8666666666666668
     },
     "One team at a time": {
       "mean_similarity": 0.47386614978313446,
       "worst_team_similarity": 0.03257360570132732,
+      "weak_matches": 3.2,
       "supervisor_shares_a_member_topic": 0.8266666666666665
     }
   }

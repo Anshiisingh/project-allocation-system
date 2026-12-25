@@ -6,10 +6,13 @@ the per-area similarity into the score was tried and did not improve the evaluat
 
 The assignment is solved for all teams at once (Hungarian algorithm). Giving every team its own
 favourite in turn is not good enough: early teams use up supervisors that later teams need more.
+
+Because the solver is exact and fast, the same function also answers questions about a result: what
+if this team got that supervisor, and where would one more place help?
 """
 
 import re
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -18,6 +21,9 @@ from scipy.optimize import LinearConstraint, linear_sum_assignment, milp
 from .embeddings import Embedder
 
 FORBIDDEN = 1e6
+# Below this, a match in the demo data was usually off topic.
+WEAK = 0.25
+STAY = 0.02
 
 
 class Infeasible(ValueError):
@@ -50,30 +56,103 @@ def assign(
     capacities: Sequence[int],
     excluded: Collection[tuple[int, int]] = (),
     load_penalty: float = 0.02,
+    protect_weak: bool = False,
+    pinned: Mapping[int, int] | None = None,
+    current: Mapping[int, int] | None = None,
 ) -> list[int]:
     """Return the faculty index for each team, maximising total score within capacity.
 
     A supervisor's second, third, ... team costs a little more each time, so work spreads out
     when scores are close. The rising cost keeps the problem exactly solvable: the solver always
     fills a supervisor's cheaper seats first.
+
+    `protect_weak` makes a weak match count for less than it scores (see `_worth`). `pinned` teams
+    get the given supervisor whatever the score. Teams in `current` keep their supervisor unless
+    moving is worth more than STAY, so that a small change does not reshuffle everyone.
     """
     teams = scores.shape[0]
-    if teams == 0:
-        return []
     if sum(capacities) < teams:
         raise Infeasible(f"{teams} teams need a supervisor but only {sum(capacities)} places exist")
+    worth = _worth(scores, protect_weak)
+    for team, member in (current or {}).items():
+        worth[team, member] += STAY
+    allowed = _allowed(scores.shape, excluded, pinned or {})
+    chosen = _solve(worth, capacities, allowed, load_penalty)
+    if None in chosen:
+        raise Infeasible("Every remaining supervisor is full or excluded for at least one team")
+    return chosen
 
+
+def _worth(scores: np.ndarray, protect_weak: bool) -> np.ndarray:
+    """Below WEAK, each missing point costs three more, so good matches give way to bad ones."""
+    worth = scores.astype(float)
+    return worth - 3 * np.maximum(0, WEAK - worth) if protect_weak else worth
+
+
+def _allowed(
+    shape: tuple[int, int], excluded: Collection[tuple[int, int]], pinned: Mapping[int, int]
+) -> np.ndarray:
+    allowed = np.ones(shape, dtype=bool)
+    for team, member in pinned.items():
+        allowed[team] = False
+        allowed[team, member] = True
+    for team, member in excluded:
+        allowed[team, member] = False
+    return allowed
+
+
+def _solve(
+    worth: np.ndarray, capacities: Sequence[int], allowed: np.ndarray, load_penalty: float
+) -> list[int | None]:
+    """The best assignment that places as many teams as possible. None means no place was left."""
+    teams = worth.shape[0]
     # No supervisor can take more than every team, so larger capacities add nothing.
     seats = [(f, n) for f, c in enumerate(capacities) for n in range(min(c, teams))]
-    gain = scores.astype(float).copy()
-    for team, member in excluded:
-        gain[team, member] = -FORBIDDEN
-    cost = np.array([[load_penalty * n - gain[t, f] for f, n in seats] for t in range(teams)])
-    rows, columns = linear_sum_assignment(cost)
-    if len(rows) < teams or cost[rows, columns].max() > FORBIDDEN / 2:
-        raise Infeasible("Every remaining supervisor is full or excluded for at least one team")
-    chosen = dict(zip(rows.tolist(), columns.tolist(), strict=True))
-    return [seats[chosen[t]][0] for t in range(teams)]
+    member = np.array([f for f, _ in seats], dtype=int)
+    turn = np.array([n for _, n in seats], dtype=float)
+    cost = np.where(allowed[:, member], load_penalty * turn - worth[:, member], FORBIDDEN)
+    # One spare seat per team, dearer than any real one and cheaper than a forbidden one.
+    cost = np.hstack([cost, np.full((teams, teams), FORBIDDEN / 1000)])
+    _, columns = linear_sum_assignment(cost)
+    return [seats[c][0] if c < len(seats) else None for c in columns.tolist()]
+
+
+@dataclass(frozen=True)
+class Bottleneck:
+    member: int
+    placed: int  # teams that would get a supervisor and have none now
+    gain: float  # rise in similarity, summed over the teams that have one either way
+    changes: list[tuple[int, int | None, int]]  # team, supervisor now, supervisor then
+
+
+def bottlenecks(
+    scores: np.ndarray,
+    capacities: Sequence[int],
+    excluded: Collection[tuple[int, int]] = (),
+    load_penalty: float = 0.02,
+    protect_weak: bool = False,
+) -> tuple[int, list[Bottleneck]]:
+    """Teams without a place, and what one more place with each supervisor would change.
+
+    Solved again for each supervisor, so chains count: a new place may help a team that never
+    meets that supervisor, because someone else moves over and frees a better match.
+    """
+    allowed = _allowed(scores.shape, excluded, {})
+    worth = _worth(scores, protect_weak)
+    now = _solve(worth, capacities, allowed, load_penalty)
+    found = []
+    for member, capacity in enumerate(capacities):
+        if now.count(member) < capacity:
+            continue  # there is room already, and nobody wants it
+        more = [*capacities[:member], capacity + 1, *capacities[member + 1 :]]
+        then = _solve(worth, more, allowed, load_penalty)
+        changes = [(t, a, b) for t, (a, b) in enumerate(zip(now, then, strict=True)) if a != b]
+        gain = sum(float(scores[t, b] - scores[t, a]) for t, a, b in changes if a is not None)
+        placed = sum(a is None for _, a, _ in changes)
+        if placed or gain > 0.005:
+            found.append(Bottleneck(member, placed, gain, changes))
+    found.sort(key=lambda b: (-b.placed, -b.gain))
+    return now.count(None), found
 
 
 def assign_panels(

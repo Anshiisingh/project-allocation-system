@@ -27,11 +27,26 @@ public final class Nlp {
     public record FacultyIn(long id, String expertise, int capacity) {
     }
 
-    public record Exclusion(long teamId, long facultyId) {
+    public record TeamFaculty(long teamId, long facultyId) {
     }
 
     public record MatchRequest(List<TeamIn> teams, List<FacultyIn> faculty,
-                               List<Exclusion> exclusions) {
+                               List<TeamFaculty> exclusions, boolean protectWeak,
+                               List<TeamFaculty> pinned, List<TeamFaculty> current) {
+
+        public MatchRequest protecting(boolean weak) {
+            return new MatchRequest(teams, faculty, exclusions, weak, pinned, current);
+        }
+    }
+
+    public record Change(long teamId, Long fromFacultyId, long toFacultyId, Double fromScore,
+                         double toScore) {
+    }
+
+    public record Bottleneck(long facultyId, int placed, double gain, List<Change> changes) {
+    }
+
+    public record BottleneckResponse(int withoutPlace, List<Bottleneck> bottlenecks) {
     }
 
     public record Candidate(long facultyId, double score, String matchedArea) {
@@ -51,7 +66,7 @@ public final class Nlp {
     }
 
     public record PanelRequest(List<TeamIn> teams, List<FacultyIn> faculty,
-                               List<Exclusion> exclusions, int size, int maxLoad) {
+                               List<TeamFaculty> exclusions, int size, int maxLoad) {
     }
 
     public record PanelOut(long teamId, List<Candidate> evaluators) {

@@ -10,6 +10,7 @@ import {
   ActionButton, Badge, Card, Field, Figure, Filter, Form, Loaded, Page, Select, TextField, matches, useData, when,
 } from "../ui";
 import { FacultyForm } from "./faculty";
+import { BottleneckCard, CompareOptions, WhatIfForm } from "./insight";
 
 export function CoordinatorHome() {
   const overview = useData(() => get<Overview>("/dashboard/overview"));
@@ -52,6 +53,7 @@ export function Rounds() {
           const created = await post<RoundDetail>("/rounds", {
             name: v.name, teamSize: Number(v.teamSize), skillWeight: Number(v.skillWeight),
             academicYear: v.academicYear || null, semester: v.semester || null,
+            protectWeak: v.protectWeak === "yes",
           });
           navigate(`/rounds/${created.round.id}`);
         }}>
@@ -62,6 +64,10 @@ export function Rounds() {
             <Field label="Largest team size" name="teamSize" type="number" min={2} max={10} defaultValue={4} required />
             <Field label="Weight on varied skills" name="skillWeight" type="number" min={0} max={2} step={0.05}
               defaultValue={0.15} required hint="0 looks at shared interests only." />
+            <Select label="When good supervisors run out" name="protectWeak">
+              <option value="no">Aim for the best overall fit</option>
+              <option value="yes">Protect the weakest matches</option>
+            </Select>
           </div>
         </Form>
       </Card>
@@ -113,6 +119,8 @@ function RoundBody({ detail: { round, teams, events }, participants, faculty, ch
       </Card>
       {(round.status === "DRAFT" || round.status === "SELECTING") && <DeadlineCard round={round} changed={changed} />}
       <Participants list={participants} open={round.status === "SELECTING"} />
+      {round.status === "GROUPED" && <CompareOptions round={round} changed={changed} />}
+      {(round.status === "GROUPED" || round.status === "MATCHED") && <BottleneckCard round={round} />}
       {round.status === "GROUPED" && <SwapForm round={round} teams={teams} changed={changed} />}
       {round.status === "ACTIVE" && !marked && <PanelForm round={round} teams={teams} changed={changed} />}
       <div className="teams">{teams.map((t) => <TeamCard key={t.id} round={round} team={t} faculty={faculty} changed={changed} />)}</div>
@@ -225,6 +233,7 @@ function TeamCard({ round, team, faculty, changed }: { round: Round; team: Team;
       )}
       <Marks team={team} />
       {team.refusals.map((r, i) => <p key={i} className="small warn">{r.facultyName} declined: {r.reason}</p>)}
+      {round.status === "MATCHED" && s?.status !== "ACCEPTED" && <WhatIfForm team={team} faculty={faculty} changed={changed} />}
       {(round.status === "GROUPED" || round.status === "MATCHED") && (
         <details>
           <summary>Choose a supervisor by hand</summary>

@@ -32,6 +32,7 @@ async function signIn(role: string) {
 
 const round = {
   id: 1, name: "Autumn", status: "SELECTING", teamSize: 4, skillWeight: 0.15, academicYear: null, semester: null,
+  protectWeak: false,
   selectionDeadline: new Date(Date.now() + 86_400_000).toISOString(), students: 4,
 };
 
@@ -96,4 +97,41 @@ test("a supervisor must give a reason to decline, and the counter follows", asyn
   await userEvent.click(screen.getByRole("button", { name: "Decline" }));
   expect(await screen.findByText("No requests are waiting for you.")).toBeTruthy();
   expect(menu.queryByText(/waiting/)).toBeNull();
+});
+
+test("a coordinator sees who else would move before giving a team someone else", async () => {
+  const supervision = {
+    id: 5, facultyId: 1, facultyName: "Dr. Rao", status: "PROPOSED", source: "MATCHED", score: 0.6, rank: 1,
+    matchedArea: "soil", candidates: [],
+  };
+  const team = {
+    id: 11, number: 1, keywords: [], cohesion: null, skillDiversity: null, topicTitle: null, topicAbstract: null,
+    selfChosen: false, members: [], supervision, refusals: [], evaluations: [],
+  };
+  const person = { department: "CSE", capacity: 1, orcid: null, scopusId: null };
+  answers["GET /rounds"] = () => [round];
+  answers["GET /rounds/1"] = () => ({ round: { ...round, status: "MATCHED" }, teams: [team], events: [] });
+  answers["GET /rounds/1/participants"] = () => [];
+  answers["GET /faculty"] = () => [
+    { ...person, id: 1, name: "Dr. Rao", email: "a@test.edu", expertise: "soil" },
+    { ...person, id: 2, name: "Dr. Sen", email: "b@test.edu", expertise: "water" }];
+  answers["GET /teams/11/what-if?facultyId=2"] = () => ({ change: -0.3, moves: [
+    { teamId: 11, teamNumber: 1, fromName: "Dr. Rao", fromScore: 0.6, toFacultyId: 2, toName: "Dr. Sen", toScore: 0.5, matchedArea: "water" },
+    { teamId: 12, teamNumber: 2, fromName: "Dr. Sen", fromScore: 0.7, toFacultyId: 1, toName: "Dr. Rao", toScore: 0.5, matchedArea: "soil" }] });
+  answers["POST /teams/11/what-if"] = (body) => {
+    expect(body).toEqual({ facultyId: 2, reason: "Asked for it",
+      moves: [{ teamId: 11, facultyId: 2 }, { teamId: 12, facultyId: 1 }] });
+    return null;
+  };
+  window.location.hash = "#/rounds/1";
+  await signIn("COORDINATOR");
+
+  await userEvent.click(await screen.findByText("What if this team got someone else?"));
+  await userEvent.click(screen.getByRole("button", { name: "Show what would change" }));
+  expect(await screen.findByText("1 other team would move")).toBeTruthy();
+  expect(screen.getByText("Total fit −0.30")).toBeTruthy();
+  await userEvent.type(screen.getAllByLabelText("Reason")[0]!, "Asked for it");
+  await userEvent.click(screen.getByRole("button", { name: "Make these changes" }));
+  expect(await screen.findByText("Changes made.")).toBeTruthy();
+  expect(sent).toContain("POST /teams/11/what-if");
 });

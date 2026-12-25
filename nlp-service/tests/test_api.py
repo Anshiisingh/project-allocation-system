@@ -47,6 +47,30 @@ def test_matches_explain_themselves(client):
     assert response.status_code == 409 and "2 teams" in response.json()["detail"]
 
 
+def test_what_if_and_bottlenecks(client):
+    body = {
+        "teams": [{"id": 1, "text": "crop farm"}, {"id": 2, "text": "crop farm drones"}],
+        "faculty": [
+            {"id": 7, "expertise": "crop farm", "capacity": 1},
+            {"id": 8, "expertise": "bank fraud", "capacity": 1},
+        ],
+    }
+    pinned = {**body, "pinned": [{"teamId": 2, "facultyId": 7}]}
+    matches = client.post("/v1/matches", json=pinned).json()["matches"]
+    assert [(m["teamId"], m["facultyId"]) for m in matches] == [(1, 8), (2, 7)]
+
+    answer = client.post("/v1/bottlenecks", json=body).json()
+    assert answer["withoutPlace"] == 0
+    (first,) = answer["bottlenecks"]
+    assert (first["facultyId"], first["placed"]) == (7, 0)
+    change = first["changes"][0]
+    assert (change["teamId"], change["fromFacultyId"], change["toFacultyId"]) == (2, 8, 7)
+
+    body["faculty"].pop()
+    answer = client.post("/v1/bottlenecks", json=body).json()
+    assert answer["withoutPlace"] == 1 and answer["bottlenecks"][0]["placed"] == 1
+
+
 def test_recommends_the_closest_people_with_free_places(client):
     faculty = [
         {"id": 7, "expertise": "crop farm sensors", "capacity": 0},

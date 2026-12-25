@@ -66,6 +66,28 @@ with the highest total similarity. A property test compares it with brute force 
   instead of 18 of the 24 paraphrased interests found the right field. It is now used only to say which
   area matched.
 
+## Questioning the result (`InsightService`, `matching.py`)
+
+**Protecting weak matches.** Below a similarity of 0.25, every missing point counts four times instead
+of once, so the Hungarian algorithm moves a good match when that helps a bad one enough. Raising the
+single worst match as far as possible was tried first and dropped: the worst rose from 0.09 to 0.17,
+but there were more weak matches (2.7 instead of 1.9 of 15) and fewer supervisors from the right field
+(81% instead of 90%), because everyone else paid for one team. The choice is stored with the round,
+so a team that is matched again after a refusal is treated the same way.
+
+**What if.** The wanted pair is fixed and everything else is solved again. Staying with the present
+supervisor is worth 0.02, so teams do not move for a gain nobody would notice. Only proposals made by
+the system can move. Accepted supervisors, students' own choices and earlier choices by hand stay,
+unless the question is about that very team. To make the changes, the client sends back the moves it
+was shown. The service solves again, and refuses if the answer or any proposal is different by then.
+
+**Bottlenecks.** The matching is solved once with the present places, and once more for each supervisor with one extra
+place. The two are compared with each other, not with the proposals on the page, which can differ after
+refusals. The difference is exact, and it includes chains: a place with one person can help a team that
+would end up with another. When places are short, getting one more team placed counts before fit. For
+250 teams and 300 supervisors this took about 0.6 seconds. Brute force confirms the answers in small
+random cases.
+
 ## Evaluation panels (`assign_panels`)
 
 A panel needs several different people, and the Hungarian algorithm could give one person two seats on

@@ -76,6 +76,6 @@ class NlpClientTests {
     }
 
     private void match() {
-        client.match(new Nlp.MatchRequest(List.of(), List.of(), List.of()));
+        client.match(new Nlp.MatchRequest(List.of(), List.of(), List.of(), false, List.of(), List.of()));
     }
 }

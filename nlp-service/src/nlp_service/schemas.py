@@ -56,7 +56,7 @@ class FacultyIn(ApiModel):
     capacity: int = Field(ge=0, le=100)
 
 
-class Exclusion(ApiModel):
+class Pair(ApiModel):
     team_id: int
     faculty_id: int
 
@@ -64,8 +64,13 @@ class Exclusion(ApiModel):
 class MatchRequest(ApiModel):
     teams: list[TeamIn] = Field(min_length=1, max_length=500)
     faculty: list[FacultyIn] = Field(min_length=1, max_length=300)
-    exclusions: list[Exclusion] = Field(default_factory=list)
+    exclusions: list[Pair] = Field(default_factory=list)
     load_penalty: float = Field(default=0.02, ge=0, le=1)
+    protect_weak: bool = Field(default=False, description="Give up some total to lift weak matches")
+    pinned: list[Pair] = Field(default_factory=list, description="Teams whose supervisor is fixed")
+    current: list[Pair] = Field(
+        default_factory=list, description="Supervisors to keep unless a move is worth it"
+    )
 
     @model_validator(mode="after")
     def unique(self):
@@ -94,6 +99,26 @@ class MatchResponse(ApiModel):
     model: str
 
 
+class Change(ApiModel):
+    team_id: int
+    from_faculty_id: int | None
+    to_faculty_id: int
+    from_score: float | None
+    to_score: float
+
+
+class BottleneckOut(ApiModel):
+    faculty_id: int
+    placed: int = Field(description="Teams that would get a supervisor and have none now")
+    gain: float = Field(description="Rise in similarity, summed over all other teams")
+    changes: list[Change]
+
+
+class BottleneckResponse(ApiModel):
+    without_place: int
+    bottlenecks: list[BottleneckOut] = Field(description="Where one more place helps, best first")
+
+
 class RecommendRequest(ApiModel):
     text: Text
     faculty: list[FacultyIn] = Field(max_length=300)
@@ -108,7 +133,7 @@ class RecommendResponse(ApiModel):
 class PanelRequest(ApiModel):
     teams: list[TeamIn] = Field(min_length=1, max_length=250)
     faculty: list[FacultyIn] = Field(min_length=1, max_length=300)
-    exclusions: list[Exclusion] = Field(default_factory=list)
+    exclusions: list[Pair] = Field(default_factory=list)
     size: int = Field(ge=1, le=5)
     max_load: int = Field(ge=1, le=20)
 

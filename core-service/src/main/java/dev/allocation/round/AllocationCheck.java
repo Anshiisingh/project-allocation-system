@@ -30,7 +30,7 @@ final class AllocationCheck {
     }
 
     static void matches(List<Nlp.MatchOut> matches, Set<Long> teams, Map<Long, Integer> freePlaces,
-                        Collection<Nlp.Exclusion> declined) {
+                        Collection<Nlp.TeamFaculty> declined) {
         List<Long> matched = matches.stream().map(Nlp.MatchOut::teamId).toList();
         require(matched.size() == teams.size() && teams.equals(new HashSet<>(matched)),
                 "every team must get exactly one supervisor");
@@ -38,8 +38,8 @@ final class AllocationCheck {
                 .collect(Collectors.groupingBy(Function.identity(), Collectors.counting()));
         load.forEach((faculty, count) -> require(count <= freePlaces.getOrDefault(faculty, 0),
                 "supervisor " + faculty + " has fewer free places than teams"));
-        List<Nlp.Exclusion> pairs = new ArrayList<>();
-        matches.forEach(m -> pairs.add(new Nlp.Exclusion(m.teamId(), m.facultyId())));
+        List<Nlp.TeamFaculty> pairs = new ArrayList<>();
+        matches.forEach(m -> pairs.add(new Nlp.TeamFaculty(m.teamId(), m.facultyId())));
         require(pairs.stream().noneMatch(declined::contains),
                 "a supervisor may not be proposed again to a team they declined");
     }
