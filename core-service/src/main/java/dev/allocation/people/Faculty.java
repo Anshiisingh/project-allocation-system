@@ -16,6 +16,8 @@ public class Faculty {
     private String department;
     private String expertise;
     private int capacity;
+    private String orcid;
+    private String scopusId;
 
     protected Faculty() {
     }
@@ -26,6 +28,16 @@ public class Faculty {
         this.department = department;
         this.expertise = expertise;
         this.capacity = capacity;
+    }
+
+    void update(String name, String department, String expertise, int capacity, String orcid,
+                String scopusId) {
+        this.name = name;
+        this.department = department;
+        this.expertise = expertise;
+        this.capacity = capacity;
+        this.orcid = orcid;
+        this.scopusId = scopusId;
     }
 
     public Long getId() {
@@ -50,5 +62,13 @@ public class Faculty {
 
     public int getCapacity() {
         return capacity;
+    }
+
+    public String getOrcid() {
+        return orcid;
+    }
+
+    public String getScopusId() {
+        return scopusId;
     }
 }

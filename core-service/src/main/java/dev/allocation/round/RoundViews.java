@@ -19,18 +19,19 @@ import org.springframework.transaction.annotation.Transactional;
 public class RoundViews {
 
     public record RoundSummary(long id, String name, RoundStatus status, int teamSize,
-                               double skillWeight) {
+                               double skillWeight, String academicYear, String semester,
+                               Instant selectionDeadline, int students) {
     }
 
     public record RoundDetail(RoundSummary round, List<TeamView> teams, List<Event> events) {
     }
 
-    public record Member(long id, String name, String interests, List<String> skills) {
+    public record Member(long id, String name, String interests, String idea, List<String> skills) {
     }
 
     public record TeamView(long id, int number, List<String> keywords, Double cohesion,
                            Double skillDiversity, String topicTitle, String topicAbstract,
-                           List<Member> members, SupervisionView supervision,
+                           boolean selfChosen, List<Member> members, SupervisionView supervision,
                            List<Refusal> refusals, List<EvaluationView> evaluations) {
     }
 
@@ -110,7 +111,8 @@ public class RoundViews {
 
     private static RoundSummary summary(AllocationRound r) {
         return new RoundSummary(r.getId(), r.getName(), r.getStatus(), r.getTeamSize(),
-                r.getSkillWeight());
+                r.getSkillWeight(), r.getAcademicYear(), r.getSemester(), r.getSelectionDeadline(),
+                r.getStudents().size());
     }
 
     private static boolean mayRead(Evaluation e, AllocationRound round, CurrentUser user) {
@@ -133,9 +135,11 @@ public class RoundViews {
         return new TeamView(t.getId(), t.getNumber(),
                 t.getKeywords().isEmpty() ? List.of() : List.of(t.getKeywords().split(", ")),
                 t.getCohesion(), t.getSkillDiversity(), t.getTopicTitle(), t.getTopicAbstract(),
-                t.getMembers().stream().map(TeamMember::getStudent)
-                        .map(s -> new Member(s.getId(), s.getName(), s.getInterests(),
-                                s.getSkills().stream().sorted().toList()))
+                t.isSelfChosen(),
+                t.getMembers().stream()
+                        .map(m -> new Member(m.getStudent().getId(), m.getStudent().getName(),
+                                m.getStudent().getInterests(), m.getIdea(),
+                                m.getStudent().getSkills().stream().sorted().toList()))
                         .toList(),
                 current, refusals,
                 panel.stream().map(e -> new EvaluationView(e.getId(), e.getFaculty().getName(),

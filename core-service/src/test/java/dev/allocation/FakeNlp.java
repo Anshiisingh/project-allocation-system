@@ -30,6 +30,8 @@ class FakeNlp extends NlpClient {
     volatile boolean panelOfSupervisors;
     volatile Runnable duringMatch = () -> { };
     volatile Nlp.MatchRequest lastMatch;
+    volatile Nlp.RecommendRequest lastRecommend;
+    volatile String documentText;
 
     FakeNlp() {
         super(new Settings("http://unused.invalid", Duration.ofSeconds(1)), RestClient.builder());
@@ -76,6 +78,13 @@ class FakeNlp extends NlpClient {
         return new Nlp.MatchResponse(matches, "fake");
     }
 
+    @Override
+    public Nlp.RecommendResponse recommend(Nlp.RecommendRequest request) {
+        lastRecommend = request;
+        return new Nlp.RecommendResponse(request.faculty().stream().filter(f -> f.capacity() > 0)
+                .limit(request.limit()).map(f -> new Nlp.Candidate(f.id(), 0.8, "area")).toList(), "fake");
+    }
+
     /** Puts everyone who is not excluded in order of id, or the supervisor if told to misbehave. */
     @Override
     public Nlp.PanelResponse panels(Nlp.PanelRequest request) {
@@ -90,6 +99,16 @@ class FakeNlp extends NlpClient {
     @Override
     public Nlp.Expertise expertise(String orcid) {
         return new Nlp.Expertise(List.of("A title"), List.of("soil"));
+    }
+
+    @Override
+    public Nlp.Expertise expertise(List<String> titles) {
+        return new Nlp.Expertise(titles, List.of("soil"));
+    }
+
+    @Override
+    public String readDocument(byte[] content) {
+        return documentText;
     }
 
     @Override

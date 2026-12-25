@@ -12,6 +12,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 import org.hibernate.annotations.BatchSize;
 
@@ -30,6 +31,7 @@ public class Team {
     private Double skillDiversity;
     private String topicTitle;
     private String topicAbstract;
+    private boolean selfChosen;
 
     @OneToMany(mappedBy = "team", cascade = CascadeType.PERSIST)
     @BatchSize(size = 100)
@@ -39,13 +41,25 @@ public class Team {
     }
 
     Team(AllocationRound round, int number, List<String> keywords, double cohesion,
-         double skillDiversity, List<Student> students) {
+         double skillDiversity, List<Student> students, Map<Long, String> ideas) {
         this.round = round;
         this.number = number;
         this.keywords = String.join(", ", keywords);
         this.cohesion = cohesion;
         this.skillDiversity = skillDiversity;
-        students.forEach(s -> members.add(new TeamMember(this, s)));
+        students.forEach(s -> members.add(new TeamMember(this, s, ideas.get(s.getId()))));
+    }
+
+    /** One student working on their own idea, with a supervisor they found themselves. */
+    static Team chosenBy(Student student, AllocationRound round, int number, ProjectIdea idea) {
+        Team team = new Team();
+        team.round = round;
+        team.number = number;
+        team.keywords = "";
+        team.selfChosen = true;
+        team.setTopic(idea.getTitle(), idea.getDescription());
+        team.members.add(new TeamMember(team, student, idea.text()));
+        return team;
     }
 
     void setTopic(String title, String description) {
@@ -59,12 +73,19 @@ public class Team {
         this.skillDiversity = null;
     }
 
-    /** What the team wants to work on: its topic if it has one, otherwise its members' interests. */
+    /**
+     * What the team wants to work on: its topic if it has one, otherwise what its members want.
+     * The model reads about 1000 characters, so each member gets an equal share of them. Without
+     * that, one long idea would speak for the whole team.
+     */
     String matchingText() {
-        return topicTitle != null
-                ? topicTitle + ". " + topicAbstract
-                : members.stream().map(m -> m.getStudent().getInterests())
-                        .collect(Collectors.joining("\n"));
+        if (topicTitle != null) {
+            return topicTitle + ". " + topicAbstract;
+        }
+        int share = 1000 / Math.max(1, members.size());
+        return members.stream().map(TeamMember::wish)
+                .map(wish -> wish.length() <= share ? wish : wish.substring(0, share))
+                .collect(Collectors.joining("\n"));
     }
 
     public Long getId() {
@@ -97,6 +118,10 @@ public class Team {
 
     public String getTopicAbstract() {
         return topicAbstract;
+    }
+
+    public boolean isSelfChosen() {
+        return selfChosen;
     }
 
     public List<TeamMember> getMembers() {

@@ -23,6 +23,16 @@ public interface SupervisionRepository extends JpaRepository<Supervision, Long> 
 
     boolean existsByTeamIdAndFacultyIdAndStatus(long teamId, long facultyId, SupervisionStatus status);
 
+    @Query("""
+            select count(s) from Supervision s
+            where s.status = :status and s.team.round.status <> CLOSED""")
+    long countInOpenRounds(SupervisionStatus status);
+
+    @Query("""
+            select count(s) from Supervision s
+            where s.faculty.id = :facultyId and s.status = ACCEPTED and s.team.round.status = CLOSED""")
+    long countCompleted(long facultyId);
+
     /** Teams per supervisor in every round that is still open, not just the current one. */
     @Query("""
             select new dev.allocation.round.SupervisionRepository$Load(s.faculty.id, count(s))

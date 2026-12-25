@@ -20,6 +20,12 @@ public interface TeamRepository extends JpaRepository<Team, Long> {
     boolean isMember(long teamId, long studentId);
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
-    @Query("delete from Team t where t.round.id = :roundId")
-    void deleteByRound(long roundId);
+    @Query("delete from Team t where t.round.id = :roundId and t.selfChosen = false")
+    void deleteFormed(long roundId);
+
+    @Query("select coalesce(max(t.number), 0) from Team t where t.round.id = :roundId")
+    int lastNumber(long roundId);
+
+    @Query("select count(t) from Team t where t.round.status <> CLOSED")
+    long countInOpenRounds();
 }

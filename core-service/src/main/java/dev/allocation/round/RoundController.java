@@ -29,6 +29,8 @@ class RoundController {
     record NewRound(@NotBlank @Size(max = 120) String name,
                     @Min(2) @Max(10) int teamSize,
                     @NotNull @Min(0) @Max(2) Double skillWeight,
+                    @Size(max = 20) String academicYear,
+                    @Size(max = 40) String semester,
                     Set<@NotNull Long> studentIds) {
     }
 
@@ -84,7 +86,8 @@ class RoundController {
     @PreAuthorize("hasRole('COORDINATOR')")
     RoundViews.RoundDetail create(@Valid @RequestBody NewRound body,
                                   @AuthenticationPrincipal CurrentUser user) {
-        long id = rounds.create(body.name(), body.teamSize(), body.skillWeight(), body.studentIds(), user);
+        long id = rounds.create(body.name(), body.teamSize(), body.skillWeight(),
+                body.academicYear(), body.semester(), body.studentIds(), user);
         return views.detail(id, user);
     }
 

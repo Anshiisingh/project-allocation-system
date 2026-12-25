@@ -47,6 +47,29 @@ def test_matches_explain_themselves(client):
     assert response.status_code == 409 and "2 teams" in response.json()["detail"]
 
 
+def test_recommends_the_closest_people_with_free_places(client):
+    faculty = [
+        {"id": 7, "expertise": "crop farm sensors", "capacity": 0},
+        {"id": 8, "expertise": "bank fraud, crop farm", "capacity": 1},
+        {"id": 9, "expertise": "bank fraud", "capacity": 1},
+        {"id": 10, "expertise": "crop farm", "capacity": 2},
+    ]
+    body = {"text": "crop farm sensors", "faculty": faculty, "limit": 2}
+    found = client.post("/v1/recommendations", json=body).json()["recommendations"]
+    assert [r["facultyId"] for r in found] == [10, 8]
+    assert found[1]["matchedArea"] == "crop farm"
+
+    full = {**body, "faculty": faculty[:1]}
+    assert client.post("/v1/recommendations", json=full).json()["recommendations"] == []
+
+
+def test_expertise_from_pasted_titles(client):
+    body = {"titles": ["Soil  sensors for farms", "", "Soil sensors for farms"]}
+    found = client.post("/v1/expertise", json=body).json()
+    assert found["titles"] == ["Soil sensors for farms"] and found["expertise"]
+    assert client.post("/v1/expertise", json={"titles": []}).json()["expertise"] == []
+
+
 def test_panels_have_different_people_and_skip_the_supervisor(client):
     body = {
         "teams": [{"id": 1, "text": "crop farm"}],

@@ -32,10 +32,11 @@ class SecurityConfig {
                         "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
                                 + "frame-ancestors 'none'")))
                 .authorizeHttpRequests(a -> a
-                        .requestMatchers(HttpMethod.GET, "/", "/index.html", "/app.js", "/styles.css",
-                                "/favicon.ico", "/actuator/health/**", "/v3/api-docs/**",
+                        .requestMatchers(HttpMethod.GET, "/", "/index.html", "/assets/**",
+                                "/favicon.svg", "/actuator/health/**", "/v3/api-docs/**",
                                 "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .requestMatchers("/error").permitAll()
+                        .requestMatchers("/api/faculty/expertise").hasAnyRole("COORDINATOR", "FACULTY")
                         .requestMatchers("/api/students/**", "/api/faculty/**").hasRole("COORDINATOR")
                         .anyRequest().authenticated())
                 .build();

@@ -29,6 +29,9 @@ public class AllocationRound {
     @Enumerated(EnumType.STRING)
     private RoundStatus status = RoundStatus.DRAFT;
     private Instant createdAt = Instant.now();
+    private String academicYear;
+    private String semester;
+    private Instant selectionDeadline;
 
     @ManyToMany
     @JoinTable(name = "round_student", joinColumns = @JoinColumn(name = "round_id"),
@@ -38,10 +41,13 @@ public class AllocationRound {
     protected AllocationRound() {
     }
 
-    public AllocationRound(String name, int teamSize, double skillWeight, Collection<Student> students) {
+    public AllocationRound(String name, int teamSize, double skillWeight, String academicYear,
+                           String semester, Collection<Student> students) {
         this.name = name;
         this.teamSize = teamSize;
         this.skillWeight = skillWeight;
+        this.academicYear = academicYear;
+        this.semester = semester;
         this.students.addAll(students);
     }
 
@@ -54,6 +60,22 @@ public class AllocationRound {
 
     void moveTo(RoundStatus next) {
         this.status = next;
+    }
+
+    void openSelection(Instant deadline) {
+        this.selectionDeadline = deadline;
+        this.status = RoundStatus.SELECTING;
+    }
+
+    /** The status only changes once the remaining students have been placed. */
+    void endSelection() {
+        if (!selectionIsOver()) {
+            this.selectionDeadline = Instant.now();
+        }
+    }
+
+    boolean selectionIsOver() {
+        return !Instant.now().isBefore(selectionDeadline);
     }
 
     public Long getId() {
@@ -74,6 +96,18 @@ public class AllocationRound {
 
     public RoundStatus getStatus() {
         return status;
+    }
+
+    public String getAcademicYear() {
+        return academicYear;
+    }
+
+    public String getSemester() {
+        return semester;
+    }
+
+    public Instant getSelectionDeadline() {
+        return selectionDeadline;
     }
 
     public Set<Student> getStudents() {

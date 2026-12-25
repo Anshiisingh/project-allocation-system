@@ -3,10 +3,12 @@ package dev.allocation.nlp;
 import dev.allocation.common.ApiException;
 import java.net.http.HttpClient;
 import java.time.Duration;
+import java.util.List;
 import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
@@ -43,6 +45,10 @@ public class NlpClient {
         return post("/v1/matches", request, Nlp.MatchResponse.class);
     }
 
+    public Nlp.RecommendResponse recommend(Nlp.RecommendRequest request) {
+        return post("/v1/recommendations", request, Nlp.RecommendResponse.class);
+    }
+
     public Nlp.PanelResponse panels(Nlp.PanelRequest request) {
         return post("/v1/panels", request, Nlp.PanelResponse.class);
     }
@@ -51,6 +57,18 @@ public class NlpClient {
     public Nlp.Expertise expertise(String orcid) {
         return call("/v1/expertise", () -> http.get().uri("/v1/expertise/{orcid}", orcid)
                 .retrieve().body(Nlp.Expertise.class));
+    }
+
+    /** The same, for titles copied from Google Scholar, Scopus or a CV. */
+    public Nlp.Expertise expertise(List<String> titles) {
+        return post("/v1/expertise", new Nlp.TitlesRequest(titles), Nlp.Expertise.class);
+    }
+
+    /** The text of an uploaded PDF or Word file. */
+    public String readDocument(byte[] content) {
+        return call("/v1/documents", () -> http.post().uri("/v1/documents")
+                .contentType(MediaType.APPLICATION_OCTET_STREAM).body(content)
+                .retrieve().body(Nlp.DocumentText.class)).text();
     }
 
     public Nlp.SummaryResponse summarize(String text) {

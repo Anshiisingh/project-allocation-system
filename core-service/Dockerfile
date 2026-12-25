@@ -1,8 +1,17 @@
+# Built from the root of the repository, because the pages come from frontend/.
+FROM node:24-alpine AS pages
+WORKDIR /build
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY frontend .
+RUN npm run build
+
 FROM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /build
-COPY pom.xml .
+COPY core-service/pom.xml .
 RUN mvn -q -B dependency:go-offline
-COPY src src
+COPY core-service/src src
+COPY --from=pages /build/dist src/main/resources/static
 RUN mvn -q -B package -DskipTests
 
 FROM eclipse-temurin:21-jre

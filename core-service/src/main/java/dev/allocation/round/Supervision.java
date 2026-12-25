@@ -25,7 +25,7 @@ import org.hibernate.annotations.BatchSize;
 @Entity
 public class Supervision {
 
-    public enum Source { MATCHED, MANUAL }
+    public enum Source { MATCHED, MANUAL, REQUESTED }
 
     /** A supervisor who fitted the team well, stored so the choice can be explained later. */
     @Embeddable
@@ -80,6 +80,16 @@ public class Supervision {
         s.faculty = faculty;
         s.source = Source.MANUAL;
         s.note = note;
+        return s;
+    }
+
+    /** The supervisor has said yes already, by approving the student's request. */
+    static Supervision requested(Team team, Faculty faculty) {
+        Supervision s = new Supervision();
+        s.team = team;
+        s.faculty = faculty;
+        s.source = Source.REQUESTED;
+        s.status = SupervisionStatus.ACCEPTED;
         return s;
     }
 

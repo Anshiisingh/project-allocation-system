@@ -10,7 +10,6 @@ import dev.allocation.nlp.Nlp;
 import dev.allocation.nlp.NlpClient;
 import dev.allocation.people.Faculty;
 import dev.allocation.people.FacultyRepository;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -28,16 +27,19 @@ public class MatchingService {
     private final TeamRepository teams;
     private final SupervisionRepository supervisions;
     private final FacultyRepository faculty;
+    private final Places places;
     private final NlpClient nlp;
     private final AuditLog audit;
     private final TransactionTemplate tx;
 
     MatchingService(RoundRepository rounds, TeamRepository teams, SupervisionRepository supervisions,
-                    FacultyRepository faculty, NlpClient nlp, AuditLog audit, TransactionTemplate tx) {
+                    FacultyRepository faculty, Places places, NlpClient nlp, AuditLog audit,
+                    TransactionTemplate tx) {
         this.rounds = rounds;
         this.teams = teams;
         this.supervisions = supervisions;
         this.faculty = faculty;
+        this.places = places;
         this.nlp = nlp;
         this.audit = audit;
         this.tx = tx;
@@ -59,7 +61,7 @@ public class MatchingService {
             throw ApiException.conflict("Every team already has a supervisor");
         }
         List<Faculty> all = faculty.findAll();
-        Map<Long, Integer> free = freePlaces(all);
+        Map<Long, Integer> free = places.free(all);
         return new Nlp.MatchRequest(
                 open.stream().map(t -> new Nlp.TeamIn(t.getId(), t.matchingText())).toList(),
                 all.stream().map(f -> new Nlp.FacultyIn(f.getId(), f.getExpertise(),
@@ -75,7 +77,7 @@ public class MatchingService {
         List<Supervision> history = supervisions.findByTeamRoundIdOrderById(roundId);
         Map<Long, Team> open = openTeams(roundId, history).stream()
                 .collect(Collectors.toMap(Team::getId, Function.identity()));
-        AllocationCheck.matches(response.matches(), open.keySet(), freePlaces(members.values()),
+        AllocationCheck.matches(response.matches(), open.keySet(), places.free(members.values()),
                 declined(history));
 
         for (Nlp.MatchOut m : response.matches()) {
@@ -106,7 +108,7 @@ public class MatchingService {
             current.end(SupervisionStatus.REPLACED, reason);
             supervisions.flush();   // free the one-live-supervisor index before the insert
         });
-        if (freePlaces(List.of(chosen)).get(facultyId) < 1) {
+        if (places.free(List.of(chosen)).get(facultyId) < 1) {
             throw ApiException.conflict(chosen.getName() + " has no free places");
         }
         supervisions.save(Supervision.manual(team, chosen, reason));
@@ -144,16 +146,6 @@ public class MatchingService {
     private static List<Nlp.Exclusion> declined(List<Supervision> history) {
         return history.stream().filter(s -> s.getStatus() == SupervisionStatus.DECLINED)
                 .map(s -> new Nlp.Exclusion(s.getTeam().getId(), s.getFaculty().getId())).toList();
-    }
-
-    private Map<Long, Integer> freePlaces(Iterable<Faculty> members) {
-        Map<Long, Long> load = supervisions.loads().stream().collect(Collectors.toMap(
-                SupervisionRepository.Load::facultyId, SupervisionRepository.Load::teams));
-        Map<Long, Integer> free = new HashMap<>();
-        for (Faculty f : members) {
-            free.put(f.getId(), (int) Math.max(0, f.getCapacity() - load.getOrDefault(f.getId(), 0L)));
-        }
-        return free;
     }
 
     private AllocationRound lock(long roundId) {

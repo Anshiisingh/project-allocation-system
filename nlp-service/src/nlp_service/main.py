@@ -1,16 +1,18 @@
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from typing import Annotated
 
 import httpx
 import numpy as np
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Body, FastAPI, HTTPException, Request
 
-from . import grouping, matching, orcid, summarize
+from . import documents, grouping, matching, orcid, summarize
 from .config import Settings
 from .embeddings import Embedder, MiniLmEmbedder
 from .schemas import (
     Candidate,
+    DocumentResponse,
     Exclusion,
     ExpertiseResponse,
     FacultyIn,
@@ -22,11 +24,14 @@ from .schemas import (
     PanelOut,
     PanelRequest,
     PanelResponse,
+    RecommendRequest,
+    RecommendResponse,
     SummaryRequest,
     SummaryResponse,
     SummarySentence,
     TeamIn,
     TeamOut,
+    TitlesRequest,
 )
 
 log = logging.getLogger("uvicorn.error")
@@ -122,11 +127,30 @@ def create_app(
                 MatchOut(
                     team_id=body.teams[team].id,
                     rank=order.index(member) + 1,
-                    candidates=[candidate(team, m) for m in order[:3]],
+                    candidates=[candidate(team, m) for m in order[:5]],
                     **candidate(team, member).model_dump(),
                 )
             )
         return MatchResponse(matches=result, model=model.name)
+
+    @app.post("/v1/recommendations")
+    def recommendations(body: RecommendRequest, request: Request) -> RecommendResponse:
+        """The best supervisors for one project idea. Nobody is assigned."""
+        model: Embedder = request.app.state.embedder
+        free = [f for f in body.faculty if f.capacity > 0]
+        found = []
+        if free:
+            similarity = matching.similarity(model, [body.text], [f.expertise for f in free])
+            scores = similarity.scores[0]
+            found = [
+                Candidate(
+                    faculty_id=free[f].id,
+                    score=float(scores[f]),
+                    matched_area=similarity.best_area[0][f],
+                )
+                for f in np.argsort(-scores, kind="stable")[: body.limit]
+            ]
+        return RecommendResponse(recommendations=found, model=model.name)
 
     @app.post("/v1/panels")
     def panels(body: PanelRequest, request: Request) -> PanelResponse:
@@ -174,6 +198,23 @@ def create_app(
             raise HTTPException(status_code=409, detail="Nobody has this ORCID iD")
         found = grouping.keywords(request.app.state.embedder, titles, count=8) if titles else []
         return ExpertiseResponse(titles=titles, expertise=found)
+
+    @app.post("/v1/expertise")
+    def expertise_from_titles(body: TitlesRequest, request: Request) -> ExpertiseResponse:
+        """For titles copied from Google Scholar, Scopus or a CV."""
+        cleaned = (" ".join(title.split()) for title in body.titles)
+        titles = list(dict.fromkeys(title for title in cleaned if title))
+        found = grouping.keywords(request.app.state.embedder, titles, count=8) if titles else []
+        return ExpertiseResponse(titles=titles, expertise=found)
+
+    @app.post("/v1/documents")
+    def read_document(
+        content: Annotated[bytes, Body(media_type="application/octet-stream")],
+    ) -> DocumentResponse:
+        try:
+            return DocumentResponse(text=documents.read(content))
+        except documents.Unreadable as error:
+            raise HTTPException(status_code=409, detail=str(error)) from error
 
     @app.post("/v1/summaries")
     def summaries(body: SummaryRequest, request: Request) -> SummaryResponse:

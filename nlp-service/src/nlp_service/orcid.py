@@ -1,7 +1,7 @@
 """Reads the titles of a researcher's public works from ORCID.
 
-ORCID offers a public API for this. Google Scholar does not, and its terms do not allow scraping,
-so it is not used.
+ORCID offers a public API for this. Google Scholar does not, and its terms do not allow scraping.
+Titles from there can be pasted in instead.
 """
 
 import re

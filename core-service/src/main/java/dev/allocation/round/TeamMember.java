@@ -22,22 +22,33 @@ public class TeamMember {
     @ManyToOne
     @JoinColumn(name = "student_id")
     private Student student;
+    private String idea;
 
     protected TeamMember() {
     }
 
-    TeamMember(Team team, Student student) {
+    TeamMember(Team team, Student student, String idea) {
         this.roundId = team.getRound().getId();
         this.team = team;
         this.student = student;
+        this.idea = idea;
     }
 
     void moveTo(Team team) {
         this.team = team;
     }
 
+    /** The student's own project idea if they described one, otherwise their general interests. */
+    String wish() {
+        return idea != null ? idea : student.getInterests();
+    }
+
     public Team getTeam() {
         return team;
+    }
+
+    public String getIdea() {
+        return idea;
     }
 
     public Student getStudent() {

@@ -1,6 +1,7 @@
 package dev.allocation.round;
 
 import jakarta.persistence.LockModeType;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -13,6 +14,9 @@ public interface RoundRepository extends JpaRepository<AllocationRound, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select r from AllocationRound r where r.id = :id")
     Optional<AllocationRound> lock(long id);
+
+    @Query("select r.id from AllocationRound r where r.status = SELECTING and r.selectionDeadline <= :now")
+    List<Long> withSelectionOverdue(Instant now);
 
     /** Null ids mean "no filter": coordinators see all rounds, others only their own. */
     @Query("""

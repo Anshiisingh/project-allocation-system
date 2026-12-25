@@ -20,6 +20,10 @@ public class AuditLog {
         events.save(new AuditEvent(roundId, actor, action, detail));
     }
 
+    public boolean has(long roundId, String action) {
+        return events.existsByRoundIdAndAction(roundId, action);
+    }
+
     public List<AuditEvent> latest(long roundId) {
         return events.findTop200ByRoundIdOrderByIdDesc(roundId);
     }

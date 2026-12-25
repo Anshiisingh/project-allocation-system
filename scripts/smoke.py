@@ -1,17 +1,22 @@
 """Runs one whole round against a freshly started demo stack, with the real NLP service.
 
     docker compose up --build --wait
-    python3 scripts/smoke.py [--keep-open]
+    python3 scripts/smoke.py [--selection-only | --keep-open]
 
-Uses only the standard library. --keep-open stops with projects running, to look around in the UI.
+Uses only the standard library. To look around in the UI, --selection-only stops while students are
+still choosing, and --keep-open stops with projects running.
 """
 
 import base64
+import io
 import json
 import sys
 import time
 import urllib.error
 import urllib.request
+import zipfile
+from datetime import UTC, datetime, timedelta
+from xml.sax.saxutils import escape
 
 URL = "http://localhost:8080/api"
 BOSS = "coordinator@example.edu"
@@ -27,6 +32,16 @@ We compared the advice of the system with the farmer's own schedule. The fields 
 system used less water, while the farmer saw no difference in the crop. The trial was short and
 covered one season only, so we cannot say how the system behaves in a dry year. Next we want to add
 a weather forecast, so that the system does not ask for water just before it rains."""
+
+
+IDEAS = [
+    ("Phishing warnings in plain words", "A browser add-on that explains to older people why a "
+     "message looks like a scam, and learns from the ones they report."),
+    ("Bus arrival times without GPS", "Estimate when the next college bus comes from the phones of "
+     "students who are already on it, without storing where anyone has been."),
+    ("Reading X-rays with little data", "Find signs of pneumonia in chest images with a model that "
+     "was trained on only a few hundred labelled pictures."),
+]
 
 
 def call(method, path, user, body=None, expect=None):
@@ -50,15 +65,76 @@ def call(method, path, user, body=None, expect=None):
     return data
 
 
+def word_file(text):
+    """The smallest .docx that Word would open: one paragraph per line, no styles."""
+    body = "".join(f"<w:p><w:r><w:t>{escape(line)}</w:t></w:r></w:p>" for line in text.splitlines())
+    office = "http://schemas.openxmlformats.org"
+    main = "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"
+    file = io.BytesIO()
+    with zipfile.ZipFile(file, "w") as archive:
+        archive.writestr("[Content_Types].xml", f'''<Types xmlns="{office}/package/2006/content-types">
+<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+<Override PartName="/word/document.xml" ContentType="{main}"/></Types>''')
+        archive.writestr("_rels/.rels", f'''<Relationships xmlns="{office}/package/2006/relationships">
+<Relationship Id="r1" Type="{office}/officeDocument/2006/relationships/officeDocument"
+ Target="word/document.xml"/></Relationships>''')
+        archive.writestr("word/document.xml", f'''<w:document
+ xmlns:w="{office}/wordprocessingml/2006/main"><w:body>{body}</w:body></w:document>''')
+    return file.getvalue()
+
+
+def upload(team_id, user):
+    head = b'--cut\r\nContent-Disposition: form-data; name="file"; filename="proposal.docx"\r\n\r\n'
+    request = urllib.request.Request(
+        f"{URL}/teams/{team_id}/reports/file",
+        data=head + word_file(REPORT) + b"\r\n--cut--\r\n",
+        headers={
+            "Authorization": "Basic " + base64.b64encode(f"{user}:demo-password".encode()).decode(),
+            "Content-Type": "multipart/form-data; boundary=cut",
+        },
+    )
+    with urllib.request.urlopen(request, timeout=120) as response:
+        return json.load(response)
+
+
 def main():
+    page = urllib.request.urlopen(URL.removesuffix("/api") + "/").read()
+    assert b'<div id="root">' in page, "the web page is served"
+    selection_only = "--selection-only" in sys.argv
     keep_open = "--keep-open" in sys.argv
     students = {s["id"]: s for s in call("GET", "/students", BOSS)}
     faculty = {f["id"]: f for f in call("GET", "/faculty", BOSS)}
     name = f"Final year projects, round {len(call('GET', '/rounds', BOSS)) + 1}"
-    round_id = call("POST", "/rounds", BOSS, {"name": name, "teamSize": 4, "skillWeight": 0.15})[
-        "round"
-    ]["id"]
-    teams = call("POST", f"/rounds/{round_id}/group", BOSS)["teams"]
+    round_id = call("POST", "/rounds", BOSS, {"name": name, "teamSize": 4, "skillWeight": 0.15,
+                                              "academicYear": "2026-27", "semester": "Odd"})["round"]["id"]
+    tomorrow = (datetime.now(UTC) + timedelta(days=1)).isoformat()
+    call("PUT", f"/rounds/{round_id}/selection", BOSS, {"deadline": tomorrow})
+
+    print("Students look for a supervisor themselves:")
+    for student, (title, idea) in zip(students.values(), IDEAS):
+        call("PUT", f"/rounds/{round_id}/idea", student["email"], {"title": title, "description": idea})
+        closest = call("GET", f"/rounds/{round_id}/recommendations", student["email"])
+        assert len(closest) == 5 and all(r["freePlaces"] > 0 for r in closest)
+        call("POST", f"/rounds/{round_id}/requests", student["email"], {"facultyId": closest[0]["facultyId"]})
+        print(f"  {title} -> {closest[0]['name']} ({closest[0]['matchedArea']}, {closest[0]['score']:.2f})")
+        member = faculty[closest[0]["facultyId"]]["email"]
+        incoming = next(r for r in call("GET", "/requests", member) if r["title"] == title)
+        call("GET", f"/rounds/{round_id}/participants", student["email"], expect=403)
+        if title == IDEAS[-1][0]:
+            if selection_only:
+                continue
+            call("POST", f"/requests/{incoming['id']}/reject", member, {"reason": "No time this term"})
+        else:
+            call("POST", f"/requests/{incoming['id']}/approve", member)
+    if selection_only:
+        print(f"\nStudent: {student['email']}\nSupervisor: {member}\nCoordinator: {BOSS}")
+        return
+
+    # What the deadline does by itself: group and match everyone who has no supervisor.
+    ended = call("POST", f"/rounds/{round_id}/selection/end", BOSS)
+    assert ended["round"]["status"] == "MATCHED", ended["round"]["status"]
+    teams = ended["teams"]
+    assert sum(t["selfChosen"] for t in teams) == len(IDEAS) - 1
     placed = sorted(m["id"] for t in teams for m in t["members"])
     assert placed == sorted(students), "everyone is in exactly one team"
     print(f"{len(teams)} teams for {len(placed)} students")
@@ -66,9 +142,9 @@ def main():
     def supervisor_of(team):
         return faculty[team["supervision"]["facultyId"]]
 
-    teams = call("POST", f"/rounds/{round_id}/match", BOSS)["teams"]
     # Refuse where there is a decent second choice, so the demo shows a realistic replacement.
-    refused = max(teams, key=lambda t: t["supervision"]["candidates"][1]["score"])
+    refused = max((t for t in teams if not t["selfChosen"]),
+                  key=lambda t: t["supervision"]["candidates"][1]["score"])
     first = supervisor_of(refused)
     call("POST", f"/supervisions/{refused['supervision']['id']}/decline", first["email"],
          {"reason": "On leave next term"})
@@ -78,6 +154,8 @@ def main():
     loads = [sum(supervisor_of(t)["id"] == f for t in teams) for f in faculty]
     assert all(n <= f["capacity"] for n, f in zip(loads, faculty.values())), "nobody is overbooked"
     for team in teams:
+        if team["selfChosen"]:
+            continue
         print(f"  team {team['number']:>2} {', '.join(team['keywords'])[:44]:<44} -> "
               f"{supervisor_of(team)['name']} ({team['supervision']['matchedArea']})")
         call("POST", f"/supervisions/{team['supervision']['id']}/accept", supervisor_of(team)["email"])
@@ -86,7 +164,8 @@ def main():
     team = max(teams, key=lambda t: "agriculture" in " ".join(t["keywords"]))
     student = students[team["members"][0]["id"]]["email"]
     outsider = students[next(t for t in teams if t is not team)["members"][0]["id"]]["email"]
-    report = call("POST", f"/teams/{team['id']}/reports", student, {"content": REPORT}, 201)
+    report = upload(team["id"], student)
+    assert "12 soil moisture probes" in report["content"], "the text was read from the Word file"
     call("GET", f"/teams/{team['id']}/reports", outsider, expect=404)
     deadline = time.time() + 180
     while report["summaryStatus"] == "PENDING" and time.time() < deadline:

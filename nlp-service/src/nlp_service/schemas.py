@@ -94,6 +94,17 @@ class MatchResponse(ApiModel):
     model: str
 
 
+class RecommendRequest(ApiModel):
+    text: Text
+    faculty: list[FacultyIn] = Field(max_length=300)
+    limit: int = Field(default=5, ge=1, le=20)
+
+
+class RecommendResponse(ApiModel):
+    recommendations: list[Candidate] = Field(description="Only people with free places, best first")
+    model: str
+
+
 class PanelRequest(ApiModel):
     teams: list[TeamIn] = Field(min_length=1, max_length=250)
     faculty: list[FacultyIn] = Field(min_length=1, max_length=300)
@@ -118,9 +129,17 @@ class PanelResponse(ApiModel):
     model: str
 
 
+class TitlesRequest(ApiModel):
+    titles: list[Annotated[str, StringConstraints(max_length=500)]] = Field(max_length=300)
+
+
 class ExpertiseResponse(ApiModel):
     titles: list[str]
     expertise: list[str] = Field(description="Phrases from the titles. A suggestion to edit")
+
+
+class DocumentResponse(ApiModel):
+    text: str
 
 
 class SummaryRequest(ApiModel):

@@ -39,6 +39,13 @@ public class Student {
         this.skills.addAll(skills);
     }
 
+    void update(String name, String interests, Collection<String> skills) {
+        this.name = name;
+        this.interests = interests;
+        this.skills.clear();
+        this.skills.addAll(skills);
+    }
+
     public Long getId() {
         return id;
     }

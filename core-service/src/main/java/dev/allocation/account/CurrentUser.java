@@ -9,6 +9,11 @@ import org.springframework.security.core.userdetails.UserDetails;
 public record CurrentUser(String email, String passwordHash, Role role, Long studentId,
                           Long facultyId) implements UserDetails {
 
+    /** For work the service starts by itself, so that the history says so. */
+    public static CurrentUser system() {
+        return new CurrentUser("automatic", "", null, null, null);
+    }
+
     @Override
     public List<GrantedAuthority> getAuthorities() {
         return List.of(new SimpleGrantedAuthority("ROLE_" + role));

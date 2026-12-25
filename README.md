@@ -1,14 +1,16 @@
 # Project Allocation and Faculty Mapping
 
-**Forms student project teams, matches each team to a supervisor by meaning rather than keywords,
-and summarises their reports, with a person in charge of every decision.**
+**Helps students find a supervisor for their idea, forms teams for everyone else, matches them by
+meaning rather than keywords, and summarises their reports, with a person in charge of every
+decision.**
 
-![Teams with their shared interests, supervisor and the reason for the match](docs/img/coordinator.png)
+![A student's idea and the supervisors who fit it best](docs/img/student.png)
 
 Allocating final-year projects by hand is slow, and it is hard to see whether the result is any
-good. This system takes a class from enrolment to final report: it proposes teams and supervisors,
-explains each proposal, lets supervisors decline and coordinators override, forms evaluation panels,
-and keeps a history.
+good. This system takes a class from enrolment to final report. Students can first ask a supervisor
+themselves. After the deadline it proposes teams and supervisors for the rest, explains each
+proposal, lets supervisors decline and coordinators override, forms evaluation panels, and keeps a
+history.
 
 ## About this repository
 
@@ -20,29 +22,34 @@ This is a **from-scratch rebuild, written in December 2026**, of a university pr
 > Biomedical Health Informatics (IC3ECSBHI)*, 2026, pp. 340–345.
 > [doi:10.1109/IC3ECSBHI67834.2026.11468873](https://doi.org/10.1109/IC3ECSBHI67834.2026.11468873)
 
-The original was a team project, in which I worked mostly on the AI/ML part.
+The original was a team project. I did most of the Python recommendation and AI work, and Sankalp
+Goel did the Java part. His
+[repository of the prototype](https://github.com/SankalpGoel/smart_system_for_project_allocation_and_mapping)
+is public. This rebuild has the same features, but no code from it.
 
-This rebuild covers the four modules named in the paper's abstract: faculty recommendation, student
+From the paper it covers the four modules named in the abstract: faculty recommendation, student
 grouping, evaluation panels and abstractive report summaries. The paper also uses Google Scholar and
-institutional records. I read only ORCID here, because Google Scholar has no public API, and
-I have no access to a university's records. An
-[earlier prototype](https://github.com/SankalpGoel/smart_system_for_project_allocation_and_mapping)
-by Sankalp Goel is public; no code from it is used here. The design choices and every number below
-belong to this rebuild and are **not** results from the paper.
+institutional records. Here, publications are read from ORCID, and titles from Google Scholar or
+Scopus can be pasted in, because Google Scholar has no public API and Scopus needs a paid key. I have
+no access to a university's records. The design choices and every number below belong to this rebuild
+and are **not** results from the paper.
 
 ## How it works
 
 ```mermaid
 flowchart LR
-    UI[Web page] --> Core
+    UI[React pages] --> Core
     subgraph Core[core-service: Spring Boot]
       R[Round life cycle] --> V[Checks every proposal]
     end
     Core --> DB[(PostgreSQL)]
+    T[Deadline check] --> R
     Core --> NLP
     subgraph NLP[nlp-service: FastAPI]
       E[MiniLM sentence embeddings] --> G[Team grouping]
+      E --> F[Top 5 for one idea]
       E --> M[Supervisors and panels]
+      D[PDF and Word] --> S
       B[DistilBART] --> S[Report summaries]
       E --> S
     end
@@ -50,13 +57,20 @@ flowchart LR
 
 | Step | What happens |
 | --- | --- |
-| **Group** | Interests become sentence embeddings. A balanced k-means, whose assignment step is solved exactly, keeps team sizes even. Swaps then trade a little shared interest for more varied skills. |
+| **Choose** (optional) | Until a deadline, a student describes an idea, sees the five closest supervisors with free places, and asks one at a time. An approved request becomes a project at once. |
+| **Group** | At the deadline, everyone without a supervisor is placed automatically. Their ideas, or else their interests, become sentence embeddings. A balanced k-means, whose assignment step is solved exactly, keeps team sizes even. Swaps then trade a little shared interest for more varied skills. |
 | **Match** | Teams and supervisors are compared by meaning. All teams are assigned at once with the Hungarian algorithm, within each supervisor's capacity. |
 | **Decide** | Supervisors accept or decline. A decline is remembered, and only the open teams are matched again. Coordinators can swap students or choose a supervisor, with a reason. |
-| **Report** | Proposal, mid-term and final reports, each approved before the next. Every report is summarised in the background, and each summary sentence is shown next to the report sentence it is closest to. |
+| **Report** | Proposal, mid-term and final reports, as PDF, Word or text, each approved before the next. Every report is summarised in the background, and each summary sentence is shown next to the report sentence it is closest to. |
 | **Evaluate** | Each team gets a panel of people who know the field but do not supervise the team, with the work spread evenly. Panel members mark the final report without seeing each other's marks. |
 
-A supervisor's expertise can be typed in, or suggested from the titles on their public ORCID record.
+| Who | What they can do |
+| --- | --- |
+| **Student** | Save an idea, get recommendations, send or withdraw a request, follow its status, propose a team topic, upload reports and read the summaries. |
+| **Supervisor** | Answer requests and proposals, see their workload, edit their profile and capacity, get expertise suggested from publications, review reports, mark as an evaluator. |
+| **Coordinator** | See workload and team status, manage people, set the deadline, form and change teams, choose supervisors by hand, form panels, read the history. |
+
+![The coordinator's overview with team status and supervisor workload](docs/img/overview.png)
 
 Two decisions worth knowing about:
 
@@ -66,6 +80,8 @@ Two decisions worth knowing about:
   back this up, and the tests feed in wrong answers to prove they are refused.
 - **Summaries can be wrong, so they are checked.** Any number in a summary that is not in the
   report is flagged. If the summary service is down, the report is still saved.
+
+![Teams with their shared interests, supervisor and the reason for the match](docs/img/coordinator.png)
 
 More detail, including what was tried and dropped, is in [docs/how-it-works.md](docs/how-it-works.md).
 
@@ -114,8 +130,9 @@ docker compose up --build
 ```
 
 Open <http://localhost:8080> and sign in as `coordinator@example.edu` with `demo-password`. The demo
-people are invented and all share that password. `python3 scripts/smoke.py --keep-open` plays a round
-up to the first report and prints a student and a supervisor to sign in as. The API is documented at
+people are invented and all share that password. `python3 scripts/smoke.py --selection-only` starts a
+round in which students are choosing, and `--keep-open` plays one up to the first report. Both print a
+student and a supervisor to sign in as. The API is documented at
 <http://localhost:8080/swagger-ui.html>.
 
 Most of the size is PyTorch, which only DistilBART needs. Without it, summaries are made of sentences
@@ -133,6 +150,7 @@ To run it without demo data, set `PROFILE=default`, `COORDINATOR_EMAIL`, `COORDI
 ```sh
 cd nlp-service && uv run pytest     # includes property tests against brute-force optimal solutions
 cd core-service && mvn verify       # real PostgreSQL through Testcontainers, needs Docker
+cd frontend && npm ci && npm test   # the pages, against a stand-in for the API
 python3 scripts/smoke.py            # a whole round against the running stack
 ```
 
@@ -141,7 +159,10 @@ python3 scripts/smoke.py            # a whole round against the running stack
 - Not tried with real students or supervisors, and embeddings can carry social bias. That is one
   reason why everything is a proposal that a person confirms.
 - English only: the embedding model was trained mostly on English text.
-- Expertise suggested from ORCID titles is rough, above all for people with many different works. It is
+- A student who finds a supervisor alone takes a whole place. If many do, fewer places are left, and
+  the remaining teams get weaker matches or none until a coordinator adds places.
+- Nobody is notified by email. Requests and answers are shown after signing in.
+- Expertise suggested from titles is rough, above all for people with many different works. It is
   there to be edited.
 - Grouping compares every pair of students, and is limited to 500 students per round.
 - The "weak match" warning uses a cut-off picked by looking at the demo data.

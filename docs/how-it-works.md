@@ -2,7 +2,7 @@
 
 ## Two services
 
-Spring Boot owns the data, the rules and the people. FastAPI owns the models. The NLP service keeps
+Spring Boot owns the data, the rules and the people, and serves the React pages. FastAPI owns the models. The NLP service keeps
 no state: it receives text and numbers and returns a proposal, so it can be restarted, scaled or
 replaced without touching data. Student and supervisor profiles are
 sent without names or email addresses; report text is sent as written.
@@ -15,6 +15,26 @@ ONNX Runtime, which avoids installing PyTorch, and the download is verified agai
 
 Averaging the token vectors must skip padding. Otherwise a text's vector would depend on which other
 texts happened to be in the same batch. There is a test for this.
+
+The model reads at most 256 word pieces, about 1000 characters. When a team is described by its
+members' own ideas, each member therefore gets an equal share of 1000 characters. Otherwise the first
+long idea would speak for everyone.
+
+## Students choosing first (`SelectionService`)
+
+This phase is optional, and ends at a deadline the coordinator sets.
+
+- **Recommendations** compare the idea with every supervisor who has a free place and has not declined
+  this student, and show the best five.
+- **One request at a time.** A partial unique index enforces it, not only the code. A request does not
+  reserve a place. The place is taken when the supervisor approves, under the same lock that protects
+  matching, so two approvals can never share the last one.
+- **An approved request is a team of one** with a topic and an accepted supervisor. Everything after
+  that, from reports to panels, treats it like any other team.
+- **The deadline is read from the database** every 30 seconds, so a restart loses nothing. Open
+  requests expire, the remaining students are grouped, and the teams are matched. If the NLP service is
+  down, the round waits and the next check tries again. If there are too few places, the teams are kept
+  and the history says why they were not matched.
 
 ## Grouping (`grouping.py`)
 
@@ -60,8 +80,15 @@ them when the round closes. Panels cannot change after the first mark.
 ## Expertise from publications (`orcid.py`)
 
 The public ORCID API lists a person's works. The phrases closest to the average meaning of the titles
-are suggested as expertise, with the same function that names teams. A coordinator edits them before
-saving, because titles also hold words like "workshop" and "report".
+are suggested as expertise, with the same function that names teams. Titles copied from Google Scholar,
+Scopus or a CV work the same way. The supervisor or a coordinator edits the suggestion before saving, because titles also hold words like "workshop" and "report".
+
+## Uploaded reports (`documents.py`)
+
+The type of a file is decided by its content, not its name. Text is read with pypdf or python-docx,
+with limits on size, pages and unpacked size. Scanned, protected and damaged files are refused with a
+reason. The original is kept for the supervisor and is only ever sent as a download, so an uploaded
+file cannot run as a page of the site.
 
 ## Summaries (`summarize.py`)
 
@@ -77,7 +104,7 @@ wrong statement without numbers, or a real number used wrongly, so the full repo
 
 ## The life of a round
 
-`DRAFT → GROUPED → MATCHED → ACTIVE → CLOSED`
+`DRAFT → (SELECTING) → GROUPED → MATCHED → ACTIVE → CLOSED`
 
 `AllocationRound.require` is the only check of the current state, and every change calls it.
 
@@ -88,7 +115,9 @@ locks the round first and only then reads what it depends on. Spending superviso
 the supervisors, because capacity crosses rounds. Both situations have tests.
 
 **Privacy.** Students see their own team, supervisors the teams proposed to them. Anything else is
-reported as "not found", so ids reveal nothing. Match scores are shown to coordinators only.
+reported as "not found", so ids reveal nothing. The scores of a team's match are
+shown to coordinators only. Students see scores for their own idea, and supervisors read an idea once
+they are asked.
 
 **Summaries run after the commit**, on another thread. If that fails, the report is safe and the
 summary can be requested again. Two summaries are written at a time, so a whole class submitting on

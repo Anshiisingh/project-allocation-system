@@ -45,8 +45,8 @@ public class RoundService {
     }
 
     /** @param studentIds who takes part; null or empty enrols every student */
-    public long create(String name, int teamSize, double skillWeight, Set<Long> studentIds,
-                       CurrentUser actor) {
+    public long create(String name, int teamSize, double skillWeight, String academicYear,
+                       String semester, Set<Long> studentIds, CurrentUser actor) {
         boolean everyone = studentIds == null || studentIds.isEmpty();
         List<Student> enrolled = everyone ? students.findAll() : students.findAllById(studentIds);
         if (!everyone && enrolled.size() != studentIds.size()) {
@@ -56,7 +56,7 @@ public class RoundService {
             throw ApiException.conflict("Add students before creating a round");
         }
         AllocationRound round = rounds.save(
-                new AllocationRound(name, teamSize, skillWeight, enrolled));
+                new AllocationRound(name, teamSize, skillWeight, academicYear, semester, enrolled));
         audit.record(round.getId(), actor.email(), "CREATED", enrolled.size() + " students enrolled");
         return round.getId();
     }
@@ -74,6 +74,9 @@ public class RoundService {
         Team teamB = b.getTeam();
         if (teamA.getId().equals(teamB.getId())) {
             throw ApiException.conflict("Both students are already in the same team");
+        }
+        if (teamA.isSelfChosen() || teamB.isSelfChosen()) {
+            throw ApiException.conflict("One of them has a project that was arranged with a supervisor");
         }
         a.moveTo(teamB);
         b.moveTo(teamA);

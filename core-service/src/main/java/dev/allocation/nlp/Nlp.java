@@ -44,6 +44,12 @@ public final class Nlp {
     public record MatchResponse(List<MatchOut> matches, String model) {
     }
 
+    public record RecommendRequest(String text, List<FacultyIn> faculty, int limit) {
+    }
+
+    public record RecommendResponse(List<Candidate> recommendations, String model) {
+    }
+
     public record PanelRequest(List<TeamIn> teams, List<FacultyIn> faculty,
                                List<Exclusion> exclusions, int size, int maxLoad) {
     }
@@ -52,6 +58,12 @@ public final class Nlp {
     }
 
     public record PanelResponse(List<PanelOut> panels, String model) {
+    }
+
+    public record TitlesRequest(List<String> titles) {
+    }
+
+    public record DocumentText(String text) {
     }
 
     public record Expertise(List<String> titles, List<String> expertise) {
