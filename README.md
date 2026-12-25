@@ -14,7 +14,7 @@ history.
 
 ## About this repository
 
-This is a **from-scratch rebuild, written in December 2026**, of a university project described in:
+This is an implementation of the system described in our paper:
 
 > S. Goel, A. Singh, K. Singla and S. Jhingran, "Smart System for Project Allocation and Mapping with
 > Faculty Recommendation and Transformer-Based Report Summarization: A Proposed Approach," *2026 2nd
@@ -22,17 +22,19 @@ This is a **from-scratch rebuild, written in December 2026**, of a university pr
 > Biomedical Health Informatics (IC3ECSBHI)*, 2026, pp. 340–345.
 > [doi:10.1109/IC3ECSBHI67834.2026.11468873](https://doi.org/10.1109/IC3ECSBHI67834.2026.11468873)
 
-The original was a team project. I did most of the Python recommendation and AI work, and Sankalp
+The university project behind the paper was a team project. I did most of the Python recommendation and AI work, and Sankalp
 Goel did the Java part. His
-[repository of the prototype](https://github.com/SankalpGoel/smart_system_for_project_allocation_and_mapping)
-is public. This rebuild has the same features, but no code from it, and adds
+[repository of the team's prototype](https://github.com/SankalpGoel/smart_system_for_project_allocation_and_mapping)
+is public. This repository is a separate implementation. It has the same features, but no
+code from the prototype, and adds
 [a way to question the result](#questioning-the-result).
 
 From the paper it covers the four modules named in the abstract: faculty recommendation, student
 grouping, evaluation panels and abstractive report summaries. The paper also uses Google Scholar and
 institutional records. Here, publications are read from ORCID, and titles from Google Scholar or
 Scopus can be pasted in, because Google Scholar has no public API and Scopus needs a paid key. I have
-no access to a university's records. The design choices and every number below belong to this rebuild
+no access to a university's records. The design choices and every number below belong to this
+implementation
 and are **not** results from the paper.
 
 ## How it works
