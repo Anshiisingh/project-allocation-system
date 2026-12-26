@@ -6,6 +6,7 @@ import { App } from "./App";
 // Plays the part of core-service. Each test fills in the answers it needs.
 let answers: Record<string, (body: unknown) => unknown>;
 let sent: string[];
+let authorization: string | undefined;
 
 beforeEach(() => {
   answers = {};
@@ -14,6 +15,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
     const call = `${init.method} ${url.replace("/api", "")}`;
     sent.push(call);
+    authorization = (init.headers as Record<string, string>).Authorization;
     const answer = answers[call];
     if (!answer) return Response.json({ detail: "No answer for " + call }, { status: 404 });
     const value = answer(typeof init.body === "string" ? JSON.parse(init.body) : init.body);
@@ -134,4 +136,26 @@ test("a coordinator sees who else would move before giving a team someone else",
   await userEvent.click(screen.getByRole("button", { name: "Make these changes" }));
   expect(await screen.findByText("Changes made.")).toBeTruthy();
   expect(sent).toContain("POST /teams/11/what-if");
+});
+
+test("a new password is used from then on", async () => {
+  answers["GET /rounds"] = () => [];
+  await signIn("STUDENT");
+  await userEvent.click(await screen.findByRole("link", { name: "Password" }));
+  await userEvent.type(screen.getByLabelText("Current password"), "password");
+  await userEvent.type(screen.getByLabelText(/^New password(?! again)/), "a longer one");
+  await userEvent.type(screen.getByLabelText("New password again"), "a longer two");
+  await userEvent.click(screen.getByRole("button", { name: "Change password" }));
+  expect((await screen.findByRole("alert")).textContent).toBe("The two new passwords are not the same");
+
+  answers["PUT /me/password"] = (body) => {
+    expect(body).toEqual({ current: "password", next: "a longer one" });
+    return new Response(null, { status: 204 });
+  };
+  await userEvent.clear(screen.getByLabelText("New password again"));
+  await userEvent.type(screen.getByLabelText("New password again"), "a longer one");
+  await userEvent.click(screen.getByRole("button", { name: "Change password" }));
+  expect((await screen.findByRole("status")).textContent).toBe("Password changed.");
+  await userEvent.click(screen.getByRole("link", { name: "Reports" }));
+  expect(authorization).toBe("Basic " + btoa("me@test.edu:a longer one"));
 });

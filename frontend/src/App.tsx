@@ -5,7 +5,7 @@ import { CoordinatorHome, People, RoundPage, Rounds } from "./pages/coordinator"
 import { FacultyHome, FacultyProfile, FacultyRequests, FacultyTeams } from "./pages/faculty";
 import { StudentHome, StudentReports } from "./pages/student";
 import type { Me, MyWork, Role } from "./types";
-import { Card, Field, Form, Notice } from "./ui";
+import { Card, Field, Form, Notice, Page } from "./ui";
 
 export function App() {
   const [me, setMe] = useState<Me | null>(null);
@@ -90,14 +90,31 @@ function Shell({ me, signOut, note, clear, children }: {
         </nav>
         <div className="who">
           <span>{me.email}<br /><span className="muted small">{me.role === "FACULTY" ? "Supervisor" : me.role === "STUDENT" ? "Student" : "Coordinator"}</span></span>
-          <div className="row"><ThemeButton /><button type="button" className="plain" onClick={signOut}>Sign out</button></div>
+          <div className="row"><ThemeButton /><Link to="/password">Password</Link><button type="button" className="plain" onClick={signOut}>Sign out</button></div>
         </div>
       </header>
       <main>
         {note}
-        <Routes>{children(count)}<Route path="*" element={<Navigate to="/" replace />} /></Routes>
+        <Routes>{children(count)}<Route path="/password" element={<Password email={me.email} />} /><Route path="*" element={<Navigate to="/" replace />} /></Routes>
       </main>
     </div>
+  );
+}
+
+function Password({ email }: { email: string }) {
+  return (
+    <Page title="Change password">
+      <Card>
+        <Form label="Change password" done="Password changed." reset submit={async (v) => {
+          if (v.next !== v.again) throw new Error("The two new passwords are not the same");
+          await api.changePassword(email, v.current!, v.next!);
+        }}>
+          <Field label="Current password" name="current" type="password" required autoComplete="current-password" />
+          <Field label="New password" name="next" type="password" required minLength={10} maxLength={72} autoComplete="new-password" hint="At least 10 characters." />
+          <Field label="New password again" name="again" type="password" required autoComplete="new-password" />
+        </Form>
+      </Card>
+    </Page>
   );
 }
 

@@ -12,6 +12,7 @@ import dev.allocation.people.Faculty;
 import dev.allocation.people.FacultyRepository;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -252,8 +253,8 @@ public class InsightService {
         free.forEach(t -> t.getMembers().size());
         live.keySet().retainAll(free.stream().map(Team::getId).collect(Collectors.toSet()));
 
-        Map<Long, Faculty> members = faculty.findAll().stream()
-                .collect(Collectors.toMap(Faculty::getId, Function.identity()));
+        Map<Long, Faculty> members = new LinkedHashMap<>();
+        faculty.findAll().forEach(f -> members.put(f.getId(), f));
         Map<Long, Integer> room = new HashMap<>();
         Map<Long, Long> used = places.used();
         Map<Long, Long> movable = live.values().stream()

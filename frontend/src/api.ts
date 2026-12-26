@@ -3,10 +3,19 @@ import type { Me } from "./types";
 // Kept in memory only: a reload signs you out, and nothing is left on a shared computer.
 let credentials: string | null = null;
 
+function encode(email: string, password: string) {
+  return btoa(String.fromCharCode(...new TextEncoder().encode(`${email}:${password}`)));
+}
+
 export async function signIn(email: string, password: string): Promise<Me> {
-  const bytes = new TextEncoder().encode(`${email}:${password}`);
-  credentials = btoa(String.fromCharCode(...bytes));
+  credentials = encode(email, password);
   return get<Me>("/me");
+}
+
+/** The new password replaces the old one here too, because every request carries it. */
+export async function changePassword(email: string, current: string, next: string) {
+  await put("/me/password", { current, next });
+  credentials = encode(email, next);
 }
 
 export function signOut() {

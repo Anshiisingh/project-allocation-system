@@ -31,6 +31,14 @@ class Account {
         this.facultyId = facultyId;
     }
 
+    String getPasswordHash() {
+        return passwordHash;
+    }
+
+    void changePassword(String passwordHash) {
+        this.passwordHash = passwordHash;
+    }
+
     CurrentUser toUser() {
         return new CurrentUser(email, passwordHash, role, studentId, facultyId);
     }

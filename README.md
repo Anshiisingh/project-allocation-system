@@ -181,7 +181,10 @@ NLP_EXTRAS= docker compose up --build
 ```
 
 To run it without demo data, set `PROFILE=default`, `COORDINATOR_EMAIL`, `COORDINATOR_PASSWORD` and
-`DATABASE_PASSWORD`. Put it behind HTTPS, since sign-in uses HTTP Basic.
+`DATABASE_PASSWORD`. Put it behind HTTPS, since sign-in uses HTTP Basic. Behind such a proxy also set
+`SERVER_FORWARD_HEADERS_STRATEGY=native` for `core-service`, so that wrong passwords are counted for each
+visitor and not for the proxy. After 10 wrong passwords for one account, or 100 in all, an address has to
+wait up to five minutes. People can change the password they were given under "Password".
 
 ## Tests
 

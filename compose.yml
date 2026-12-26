@@ -39,6 +39,8 @@ services:
       SPRING_PROFILES_ACTIVE: ${PROFILE:-demo}
       COORDINATOR_EMAIL: ${COORDINATOR_EMAIL:-}
       COORDINATOR_PASSWORD: ${COORDINATOR_PASSWORD:-}
+      # Set to "native" only behind a proxy that writes X-Forwarded-For itself.
+      SERVER_FORWARD_HEADERS_STRATEGY: ${SERVER_FORWARD_HEADERS_STRATEGY:-none}
     depends_on:
       db:
         condition: service_healthy
